@@ -3043,3 +3043,14 @@ The user approves at every stage. Gaps found against the app on 16 Nov:
   - The clips page marks 3.0 clips. The runbook says how to send them, through `image_to_video`, model `kling-video-v3_0_omni`.
 - **General:** any scene where two or more people talk.
 - **Reaches the generation through:** the model, the Elements (voiced copies) and the voice lines in the request. Tested in `voiceWallsCoats.d177.test.ts`.
+
+## D187: a clip opens on whoever acts or speaks first, and the camera is on whoever speaks (27 Nov 2026)
+
+- **Visible failure, and a test.** Kling gives a clip's first action and first line to the face its start frame shows. In panel 7 (Kling 4.0), Jade mouthed Samantha's line. In take 2 of panels 10–12 (Kling 3.0), the clip opened on Jade's close-up (the last frame of panels 8–9), so Jade pulled Samantha's face and said Samantha's line. The names in the prompt didn't overrule the picture. Paul asked why "Jade (her picture) says, in Jade's voice" doesn't lock it: it locks the voice to the Element, not the Element to the face on screen. The fix was tested by hand on three clips of scene 5: panels 10–12 take 4 (opened on Samantha), panel 13 (on Jade) and panels 14–16 (on Samantha). The right person acted and spoke first in all three, and the camera cut to the other speaker for her line.
+- **Decisions.**
+  - The clip's lead is whoever acts or speaks first: the first panel's speaker, else the first of the clip's people its words name, else the clip's first speaker.
+  - A start frame drawn for a clip with two or more people opens on the lead, seen past the other's shoulder. Behind the lead is only their side of the room, where the positions put everyone. Paul: the window is behind Jade, not Samantha.
+  - When a clip would open on the last frame of the clip before and that frame ends on someone else, the clip card warns and the button reads "Make a start frame on <lead> · about 5p". Approving the old frame is still allowed.
+  - The request says the clip opens on the lead, as framed in 图片1, and that whoever speaks is on screen facing the camera with the lip-sync on their own face, cutting to each other speaker's face for their line. With one speaker in a clip of two or more, the camera stays on the speaker's face.
+- **General:** any clip with two or more people in it.
+- **Reaches the generation through:** the start frame (who it opens on) and a prompt line (the camera on whoever speaks). Tested in `startOnLead.d187.test.ts`.

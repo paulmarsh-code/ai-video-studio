@@ -10,7 +10,7 @@ import type { GeometryPlanData, ShotSpec } from "./domain/types";
 export type { ClipFrames };
 import * as repo from "./repo";
 import * as studio from "./studioRepo";
-import { WEARS_OUTER, clipKey, elementKey, whenLine, sceneClips, type Clip, type ClipFrames, type ClipPanel } from "./domain/clips";
+import { WEARS_OUTER, clipKey, elementKey, leadOf, whenLine, sceneClips, type Clip, type ClipFrames, type ClipPanel } from "./domain/clips";
 import { isSetPiece } from "./domain/setRender";
 import { withPiecePictures } from "./setImage";
 import { setPicturesOf } from "./domain/setPictures";
@@ -225,10 +225,14 @@ export function buildSceneClips(db: DB, sceneId: string): SceneClipsView | null 
     const refsOf = (id: string) => { if (!wearing && looks[id]?.off?.front) return [looks[id].off!.front!]; const r = looks[id]?.refs?.front ? looks[id].refs! : profiles[id]?.refs ?? {}; return [r.front ?? r.face ?? r.back].filter(Boolean) as string[]; };
     const props = [...propPics.map((x) => ({ name: x.name, detail: x.detail })), ...staged.filter((x) => !propPics.some((y) => y.name === x.name)).map((x) => ({ name: x.name, detail: x.detail }))];
     const refAssetIds = [...who.flatMap(refsOf), ...propPics.map((x) => x.assetId), ...staged.flatMap((x) => (x.imageAssetId ? [x.imageAssetId] : [])), ...venueViews].slice(0, 14);
+    // The start frame opens on whoever acts or speaks first (D187), seen past the other's shoulder.
+    const lead = who.length > 1 ? leadOf(ps[0], who, nameOf, ps) : undefined;
+    const past = lead ? who.filter((id) => id !== lead).map((id) => nameOf(id).split(/\s+/)[0]) : [];
+    const onLead = lead ? ` The camera is on ${nameOf(lead).split(/\s+/)[0]}, who acts first: ${nameOf(lead).split(/\s+/)[0]}'s face towards the camera, seen past ${past.join(" and ")}'s shoulder at the edge of the frame. Behind ${nameOf(lead).split(/\s+/)[0]} is only what is on that side of the room, where the positions above put everyone (so a window someone else sits by is not behind ${nameOf(lead).split(/\s+/)[0]}).` : "";
     const make = (which: "start" | "end", p: ClipPanel) => ({
       baseCode: `${project.code}_${(s.scene.title ?? "SCENE").replace(/[^A-Za-z0-9]+/g, "").slice(0, 12).toUpperCase()}_CLIP${clipKey(c.panels)}_${which.toUpperCase()}`,
       refAssetIds,
-      prompt: framePrompt({ which, when, positions: positionsNote, venue: s.venue!.name, venueDescription: s.venue!.description ?? undefined, crowd, aspect: studio.projectAspect(db, projectId), people: who.map((id) => ({ name: nameOf(id), where: (p.spec.where ?? {})[id] })), props, moment: `${p.description}${p.dialogue[0] ? ` (${nameOf(p.dialogue[0].characterId).split(/\s+/)[0]} is about to say: "${p.dialogue[0].text}")` : ""}` }),
+      prompt: framePrompt({ which, when, positions: positionsNote, venue: s.venue!.name, venueDescription: s.venue!.description ?? undefined, crowd, aspect: studio.projectAspect(db, projectId), people: who.map((id) => ({ name: nameOf(id), where: (p.spec.where ?? {})[id] })), props, moment: `${p.description}${p.dialogue[0] ? ` (${nameOf(p.dialogue[0].characterId).split(/\s+/)[0]} is about to say: "${p.dialogue[0].text}")` : ""}${which === "start" ? onLead : ""}` }),
     });
     return { start: make("start", ps[0]), end: make("end", ps[ps.length - 1]) };
   });

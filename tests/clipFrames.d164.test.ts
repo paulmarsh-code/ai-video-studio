@@ -19,9 +19,9 @@ describe("Start frames and Kling's own shots (D164)", () => {
   it("no storyboard pictures or shot list; the start frame is picture 1 and the clip opens on it", () => {
     const [c] = sceneClips(base({ "1-2": { start: "startpic", startApproved: true } }));
     expect(c.pictures).toEqual([{ shot: 1, panel: 1, assetId: "startpic", continuity: true }]);
-    expect(c.start).toEqual({ assetId: "startpic", from: "chosen", approved: true });
+    expect(c.start).toEqual({ assetId: "startpic", from: "chosen", approved: true, on: "Bo" });
     expect(c.prompt).toContain("图片1 is the first frame of this clip: the clip opens exactly on it");
-    expect(c.prompt).toContain("Choose the camera shots yourself");
+    expect(c.prompt).toMatch(/[Cc]hoose the camera shots yourself/);
     expect(c.prompt).toContain("Where everyone is at the start: Ava behind Bo among guests; Bo at the bar counter.");
     expect(c.prompt).toMatch(/\n0–\d+ s: Bo leans on the counter/);
     expect(c.prompt).toContain('Bo says, naturally, never flat, in a spontaneous conversational rhythm, accurate lip-sync: "Let \'em wait."');

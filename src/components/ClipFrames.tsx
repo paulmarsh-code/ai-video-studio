@@ -49,6 +49,7 @@ export function ClipFrames({ projectId, sceneId, clip, clipKey, requests, aspect
           <>
             <img src={`/api/assets/${s.assetId}`} alt="Start frame" className="mt-1 max-h-72 rounded border border-neutral-200" />
             <p className="mt-1 text-xs text-neutral-600">{s.from === "previous clip" ? "The last frame of the clip before, so this one carries straight on." : "Made for this clip."}</p>
+            {s.shows && s.on && <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">This clip starts with {s.on}, but this frame is on {s.shows}. Kling gives the first action and line to the face it opens on, so {s.shows} may do {s.on}&apos;s part. Make a start frame on {s.on} instead (below).</p>}
             {s.approved ? <p className="text-sm text-green-700">✓ Approved</p>
               : <button type="button" disabled={!!busy} onClick={() => set("approve", s.from === "previous clip" ? { approve: true } : { approve: true })} className="mt-1 rounded bg-green-700 px-3 py-1 text-sm text-white hover:bg-green-800 disabled:opacity-50">{busy === "approve" ? "Approving…" : "Approve the start frame"}</button>}
           </>
@@ -56,7 +57,7 @@ export function ClipFrames({ projectId, sceneId, clip, clipKey, requests, aspect
         <textarea className="mt-2 w-full rounded border border-neutral-300 px-2 py-1 text-xs" rows={2} value={change.start} onChange={(e) => setChange({ ...change, start: e.target.value })}
           placeholder="Anything to change in it: e.g. Jade further back, two guests between her and Chase" />
         <div className="mt-1 flex flex-wrap gap-2">
-          <button type="button" disabled={!!busy} onClick={() => void make("start")} className={btn}>{busy === "start" ? "Drawing… (about a minute)" : s ? "Make a new start frame · about 5p" : "Make the start frame · about 5p"}</button>
+          <button type="button" disabled={!!busy} onClick={() => void make("start")} className={btn}>{busy === "start" ? "Drawing… (about a minute)" : s?.shows && s.on ? `Make a start frame on ${s.on} · about 5p` : s ? "Make a new start frame · about 5p" : "Make the start frame · about 5p"}</button>
           {s?.from === "chosen" && <button type="button" disabled={!!busy} onClick={() => set("clear", { start: null })} className={btn}>Use the clip before&apos;s last frame instead</button>}
         </div>
       </div>

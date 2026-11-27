@@ -201,7 +201,7 @@ export interface Clip {
    * The start frame (D164): the one picked for this clip, or else the last frame of the take it
    * carries on from, offered until another is picked. Needs approving before the clip is made.
    */
-  start?: { assetId: string; from: "chosen" | "previous clip"; approved: boolean };
+  start?: { assetId: string; from: "chosen" | "previous clip"; approved: boolean; on?: string; shows?: string };
   /** The end frame, when the clip has to finish somewhere particular (D164). */
   end?: { assetId: string };
 }
@@ -561,6 +561,25 @@ export function floorPlanLines(plan: GeometryPlanData, ids: string[], name: (id:
 }
 
 /**
+ * Who the clip opens on (D187): the first to act or speak. The panel's first speaker, else the
+ * first of the clip's people its words name, else the clip's first speaker. Kling gives the first
+ * action and line to the face the start frame shows: in take 2 of scene 5's panels 10–12 it opened
+ * on Jade, so Jade pulled Samantha's face and said her line.
+ */
+export function leadOf(p: ClipPanel, ids: string[], name: (id: string) => string, later: ClipPanel[] = []): string | undefined {
+  if (p.dialogue[0]) return p.dialogue[0].characterId;
+  const text = p.description.toLowerCase();
+  const named = ids.map((id) => ({ id, at: text.search(new RegExp(`\\b${first(name(id)).toLowerCase()}\\b`)) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
+  return named[0]?.id ?? later.flatMap((x) => x.dialogue)[0]?.characterId;
+}
+
+/** Who a panel ends on (D187): its last speaker, else the first of its people its words name. */
+export function lastOnScreen(p: ClipPanel, ids: string[], name: (id: string) => string): string | undefined {
+  const d = p.dialogue[p.dialogue.length - 1];
+  return d ? d.characterId : leadOf(p, ids, name);
+}
+
+/**
  * The request when the clip has a start frame (D164): Kling chooses the shots. Paul, after a week
  * of the app's own cameras failing scene by scene: "let Kling decide on the camera shots; we just
  * need the floor plan and positioning correct." Tried on scene 4 (17 Nov): with three pictures of
@@ -618,6 +637,13 @@ export function framesPrompt(panels: ClipPanel[], i: ClipInput, after?: KeptTake
   const start: Clip["start"] = f.start ? { assetId: f.start, from: "chosen", approved: !!f.startApproved }
     : after?.frameAssetId ? { assetId: after.frameAssetId, from: "previous clip", approved: !!f.startApproved } : undefined;
   const end: Clip["end"] = f.end ? { assetId: f.end } : undefined;
+  // Who the clip opens on (D187), and whether the last frame of the take before shows someone else.
+  const lead = inClip.length > 1 ? leadOf(panels[0], inClip, nameOf, panels) : undefined;
+  const prevOn = before ? lastOnScreen(before, inClip, nameOf) : undefined;
+  if (start && lead) {
+    start.on = first(nameOf(lead));
+    if (start.from === "previous clip" && prevOn && prevOn !== lead) start.shows = first(nameOf(prevOn));
+  }
   // The room all the way round (D178): Kling made up the café's window behind Jade when it cut to
   // an angle the start frame didn't show. Up to 10 pictures in all.
   // Only the walls seen behind the people (D181): with all four walls, Kling turned the camera to the
@@ -645,6 +671,7 @@ export function framesPrompt(panels: ClipPanel[], i: ClipInput, after?: KeptTake
   const build = (ref: (key: string, plain: string) => string, pic: (n: number) => string, aud: (n: number) => string) => {
     const L: string[] = [];
     const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+    const names = (ids: string[]) => ids.map((id) => first(nameOf(id)));
     L.push(`In ${ref(elementKey.venue(i.venue.id), i.venue.name)}${i.crowd ? `: ${i.crowd.replace(/\.$/, "")}` : ""}.`);
     // When it is (D175): clothes and light that fit the time of day and the season.
     if (i.when?.trim()) L.push(whenLine(i.when));
@@ -669,7 +696,13 @@ export function framesPrompt(panels: ClipPanel[], i: ClipInput, after?: KeptTake
     // The user's own words win (D167); the panels' place words are only used without them.
     if (i.positionsNote?.trim()) L.push(`Where everyone is: ${i.positionsNote.trim().replace(/\.$/, "")}.`);
     else if (starts.length) L.push(`Where everyone is at the start: ${starts.join("; ")}.`);
-    L.push("Choose the camera shots yourself to tell this moment well, cutting between angles where it helps; whatever the angle, everyone stays where they are unless what happens moves them, and the place and props stay the same.");
+    // The camera on whoever speaks (D187): Kling lip-syncs the face it shows, so it shows the speaker.
+    const others = speakers.filter((id) => id !== lead);
+    if (lead && start) L.push(`The clip opens on ${first(nameOf(lead))}, as framed in ${pic(1)}.`);
+    if (inClip.length > 1 && speakers.length) L.push(speakers.length === 1 && !others.length
+      ? `While ${first(nameOf(speakers[0]))} speaks the camera stays on ${first(nameOf(speakers[0]))}'s face; the lip-sync is on that face only, and the others only listen.`
+      : `Whoever speaks is on screen facing the camera, with the lip-sync on their own face${others.length ? `: when ${and(names(others))} ${others.length > 1 ? "speak" : "speaks"}, cut to ${others.length > 1 ? "the speaker's" : `${first(nameOf(others[0]))}'s`} face, seen from the front` : ""}.`);
+    L.push(`${inClip.length > 1 && speakers.length ? "Otherwise choose" : "Choose"} the camera shots yourself to tell this moment well, cutting between angles where it helps; whatever the angle, everyone stays where they are unless what happens moves them, and the place and props stay the same.`);
     L.push("What happens, in order:");
     const lines = panels.flatMap((p) => p.dialogue);
     let t = 0;
@@ -694,7 +727,6 @@ export function framesPrompt(panels: ClipPanel[], i: ClipInput, after?: KeptTake
       return heard || v ? `${first(nameOf(id))}: ${[heard, v].filter(Boolean).join(". ")}` : "";
     }).filter(Boolean);
     if (voices.length) L.push(`Voices. ${voices.join(". ")}.`);
-    const names = (ids: string[]) => ids.map((id) => first(nameOf(id)));
     L.push([
       lines.length > 1 ? `Each line is said once, word for word, in this order: ${lines.length} different lines in all.` : lines.length ? "The line is said once, word for word." : "",
       speakers.length ? `Only ${and(names(speakers))} ${speakers.length > 1 ? "have" : "has"} words anyone can make out, and only when it's their line; everyone else listens with their mouth closed; the guests' chatter stays a murmur. No repeated words, no extra speech.` : "No one says anything anyone can make out; the guests' chatter stays a murmur.",
