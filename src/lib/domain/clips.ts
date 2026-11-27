@@ -193,6 +193,8 @@ export interface Clip {
   audios: { n: number; characterId: string; assetId: string }[];
   /** Who speaks with the voice in their Element (D177), so needs no voice file. */
   voiced?: string[];
+  /** Each speaker's voice sample, for the voice check of a made take (D188). */
+  voiceSamples?: { name: string; assetId: string }[];
   /** Which Kling model makes it (D186): 3.0 Omni when two people talk and each has a voiced Element. */
   model?: string;
   /** The kept take this clip carries on from (D130). */
@@ -751,6 +753,7 @@ export function framesPrompt(panels: ClipPanel[], i: ClipInput, after?: KeptTake
   const seconds = times.reduce((a, b) => a + b, 0);
   return {
     panels: panels.map((p) => p.order), seconds, credits: seconds * (i.creditsPerSecond ?? 10), pictures, audios, voiced: speakers.filter(voicedIn), elements: used, model: omni3 ? MODEL_30_OMNI : MODEL_40,
+    voiceSamples: speakers.flatMap((id) => { const e = i.elements[elementKey.voice(id)]; return e?.id ? [{ name: first(nameOf(id)), assetId: e.id }] : []; }),
     missing: [...missing, ...(talkers.length > 1 && !omni3 ? ["voices built into Elements, for two people talking in one clip (Make again on their rows)"] : [])],
     prompt: build((k, plain) => { const e = used.find((u) => u.key === k); return e ? `<<<${e.id}>>>` : plain; }, (n) => `图片${n}`, (n) => `音频${n}`),
     webPrompt: build((k, plain) => { const e = used.find((u) => u.key === k); return e ? `@${e.name}` : plain; }, (n) => `picture ${n}`, (n) => `audio ${n}`),

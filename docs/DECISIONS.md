@@ -3054,3 +3054,18 @@ The user approves at every stage. Gaps found against the app on 16 Nov:
   - The request says the clip opens on the lead, as framed in 图片1, and that whoever speaks is on screen facing the camera with the lip-sync on their own face, cutting to each other speaker's face for their line. With one speaker in a clip of two or more, the camera stays on the speaker's face.
 - **General:** any clip with two or more people in it.
 - **Reaches the generation through:** the start frame (who it opens on) and a prompt line (the camera on whoever speaks). Tested in `startOnLead.d187.test.ts`.
+
+## D188: the voice check on every made take (27 Nov 2026)
+
+- **Visible failure, and a test.** Jade spoke in Samantha's voice, and once in a third voice, and Paul only found out by listening after each take. The check compares each stretch of speech in a take with each speaker's voice sample, using CAM++ voice prints run on this computer (the idea from rea-video's `speakers.py`, Apache 2.0). It was tried on scene 5's takes:
+  - Every take Paul approved matched: panels 6–7 on 3.0, 10–12 take 4, 13 and 14–16.
+  - Panels 6–7 take 1 (Jade in Samantha's voice) and take 3 came out unclear, and so did voice test A (the third voice).
+  - The right voice from the wrong face (panel 7, take 2 of 10–12) passes: it hears voices, not mouths. D187 prevents that one.
+- **Decisions.**
+  - Each clip job carries its speakers' voice samples.
+  - When a take is on the clip card, the page decodes its sound and the samples to 16 kHz and sends them to `/api/voice-check`, which keeps the result on the job.
+  - The card says "each voice matches its sample", or "listen before you approve" with the time of each stretch in no clear voice, or in the voice of someone with no line, or with the voices out of the lines' order.
+  - Stretches under 0.6 s aren't judged. A voice is named only at a score of 0.35 or more, at least 0.08 ahead of the next. Jade's and Samantha's samples score 0.56 against each other, so treat it as a prompt to listen, not a verdict.
+  - The model file (28 MB) is fetched once into `data/models` and checked against its fingerprint. No credits, no API cost.
+- **General:** any take with speech, for any characters with voice samples.
+- **Reaches the generation through:** the picture check (the take review) before a take is kept. Tested in `voiceCheck.d188.test.ts`.

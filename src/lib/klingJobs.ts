@@ -47,6 +47,10 @@ export interface KlingJob {
   /** The request before any change was added, so a second change replaces the first. */
   basePrompt?: string;
   /** The app's own review of the latest take (D144): heard and looked at, with a change to make. */
+  /** Each speaker's voice sample, for the voice check (D188). */
+  voiceSamples?: { name: string; assetId: string }[];
+  /** The voice check of the take (D188). */
+  voiceCheck?: { at: string; take: string; stretches: { from: number; to: number; scores: Record<string, number>; best?: string }[]; notes: string[] };
   aiReview?: { at: string; verdict: "approve" | "change"; summary: string; good: string[]; problems: { shot?: number; what: string }[]; change: string; speech: { shot: number; heard: string; ok: boolean; notes: string[] }[]; take?: string };
 }
 
@@ -120,7 +124,7 @@ export const jobId = (sceneId: string, panels: number[]) => `${sceneId}:${panels
  * it as a kept take). A change in words or another take: the take so far goes into `takes`, and
  * the clip is ready to make again, with the change added to its request.
  */
-export function reviewJob(id: string, decision: "approved" | "change" | "again", words?: string, fresh?: Pick<KlingJob, "prompt" | "seconds" | "credits" | "pictures" | "elements" | "audios">): KlingJob {
+export function reviewJob(id: string, decision: "approved" | "change" | "again", words?: string, fresh?: Pick<KlingJob, "prompt" | "seconds" | "credits" | "pictures" | "elements" | "audios" | "voiceSamples">): KlingJob {
   const f = readJobs();
   const j = f.jobs.find((x) => x.id === id);
   if (!j) throw new Error("That clip wasn't found. Create it first.");
@@ -138,6 +142,7 @@ export function reviewJob(id: string, decision: "approved" | "change" | "again",
       j.basePrompt = fresh.prompt; j.seconds = fresh.seconds; j.credits = fresh.credits; j.elements = fresh.elements;
       j.pictures = fresh.pictures.map((p) => ({ ...p, klingUrl: j.pictures.find((q) => q.assetId === p.assetId)?.klingUrl }));
       j.audios = fresh.audios;
+      if (fresh.voiceSamples) j.voiceSamples = fresh.voiceSamples;
     }
     const base = j.basePrompt ?? j.prompt;
     j.basePrompt = base;
@@ -148,7 +153,7 @@ export function reviewJob(id: string, decision: "approved" | "change" | "again",
     j.review = { status: decision, ...(said ? { words: said } : {}), at };
     j.status = "ready";
     j.requestedAt = at;
-    delete j.generationId; delete j.videoUrl; delete j.localFile; delete j.error; delete j.aiReview;
+    delete j.generationId; delete j.videoUrl; delete j.localFile; delete j.error; delete j.aiReview; delete j.voiceCheck;
   }
   writeJobs(f);
   return j;

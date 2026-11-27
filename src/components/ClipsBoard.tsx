@@ -197,6 +197,55 @@ function AppReview({ job, onUse }: { job: KlingJob; onUse: (change: string) => v
   );
 }
 
+/** Sound at 16 kHz, one channel, decoded in the browser for the voice check (D188). */
+async function sound16k(url: string): Promise<Float32Array> {
+  const data = await (await fetch(url)).arrayBuffer();
+  const ctx = new AudioContext();
+  try {
+    const b = await ctx.decodeAudioData(data);
+    const off = new OfflineAudioContext(1, Math.ceil(b.duration * 16000), 16000);
+    const src = off.createBufferSource(); src.buffer = b; src.connect(off.destination); src.start();
+    return (await off.startRendering()).getChannelData(0);
+  } finally { void ctx.close(); }
+}
+
+/** The voice check (D188): each stretch of speech against each speaker's voice sample. */
+function VoiceCheckNote({ job }: { job: KlingJob }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const url = job.localFile ? `/api/kling-clip/${encodeURIComponent(job.localFile)}` : undefined;
+  const v = job.voiceCheck && job.voiceCheck.take === job.localFile ? job.voiceCheck : undefined;
+  const asked = useRef(false);
+  const run = async () => {
+    if (!url || !job.voiceSamples?.length) return;
+    setBusy(true); setErr("");
+    try {
+      const form = new FormData();
+      form.append("id", job.id);
+      form.append("take", new Blob([(await sound16k(url)).slice().buffer]));
+      for (const x of job.voiceSamples) form.append(`voice:${x.name}`, new Blob([(await sound16k(`/api/assets/${x.assetId}`)).slice().buffer]));
+      const res = await fetch("/api/voice-check", { method: "POST", body: form });
+      const body = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !body.ok) throw new Error(body.error ?? "The voice check didn't work.");
+      router.refresh();
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  useEffect(() => { if (!v && url && job.voiceSamples?.length && !asked.current) { asked.current = true; void run(); } }, [v, url]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!job.voiceSamples?.length) return null;
+  if (busy) return <p className="mt-2 text-sm text-blue-800">Checking the voices…</p>;
+  if (err) return <p className="mt-2 text-sm text-red-700">Voice check: {err} <button type="button" className="underline" onClick={() => void run()}>Try again</button></p>;
+  if (!v) return null;
+  const heard = v.stretches.map((s) => `${s.from.toFixed(1)}–${s.to.toFixed(1)} s ${s.best ?? "unclear"}`).join(" · ");
+  return (
+    <div className={`mt-2 rounded-lg border p-2 text-sm ${v.notes.length ? "border-amber-300 bg-amber-50 text-amber-900" : "border-green-200 bg-green-50 text-green-800"}`} data-testid={`clip-voice-check-${job.clip}`}>
+      <p><span className="font-medium">Voice check:</span> {v.notes.length ? "listen before you approve." : "each voice matches its sample."} <span className="text-xs text-neutral-600">{heard || "no speech long enough to check"}</span></p>
+      {v.notes.length > 0 && <ul className="mt-1 list-disc pl-5">{v.notes.map((n, k) => <li key={k}>{n}</li>)}</ul>}
+      <p className="mt-1 text-xs text-neutral-600">It hears voices only, not whose mouth moves; lines under about half a second aren&apos;t checked.</p>
+    </div>
+  );
+}
+
 /**
  * A made clip, reviewed like a storyboard frame (D139): approve it (it becomes a kept take and the
  * next clip follows on from its last moment), say what should change, or make it again.
@@ -231,6 +280,7 @@ function ClipReview({ sceneId, job, from, to }: { sceneId: string; job: KlingJob
     <div className="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2" data-testid={`clip-review-${job.clip}`}>
       {url ? <video src={url} controls className="max-h-96 rounded border border-neutral-200" /> : job.videoUrl && <a className="text-sm underline" href={job.videoUrl} target="_blank" rel="noreferrer">Watch (the link lasts 24 hours)</a>}
       <AppReview job={job} onUse={(c) => setWords(c)} />
+      <VoiceCheckNote job={job} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" disabled={!!busy || !url} onClick={() => void decide("approved")} data-testid={`clip-approve-${job.clip}`}
           className="rounded bg-green-700 px-3 py-1 text-sm text-white hover:bg-green-800 disabled:opacity-50">{busy === "approved" ? "Keeping…" : "Approve: keep it"}</button>
