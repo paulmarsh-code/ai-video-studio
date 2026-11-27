@@ -3069,3 +3069,12 @@ The user approves at every stage. Gaps found against the app on 16 Nov:
   - The model file (28 MB) is fetched once into `data/models` and checked against its fingerprint. No credits, no API cost.
 - **General:** any take with speech, for any characters with voice samples.
 - **Reaches the generation through:** the picture check (the take review) before a take is kept. Tested in `voiceCheck.d188.test.ts`.
+
+## D189: the take review checks the sound of start-frame clips (27 Nov 2026)
+
+- **Visible failure.** The app's review of panels 10–12 take 4 said "no audio is present", but the take has both lines. Since D164, requests list what happens as "0–2 s: …" rather than "Shot 1 (0–2 s) …". The review only read the old form, so it found no shots, had nothing to check the transcript against, and told the vision model "no transcript", which it reported as no audio.
+- **Decisions.**
+  - The review also reads "0–2 s: …" moments, each with its speaker and line, so missing words, extra words and lines in silent moments are checked again.
+  - When there's no transcript, the review is told to say nothing about the sound, rather than that there is none.
+- **General:** every clip made from a start frame.
+- **Reaches the generation through:** the picture check (the take review). Tested in `clipShotsFrames.d189.test.ts`.

@@ -9,10 +9,16 @@ export interface ClipShot { n: number; from: number; to: number; text: string; s
 /** The shots in a clip's request: "Shot 2 (6–9 s), medium long shot, …". */
 export function clipShots(prompt: string): ClipShot[] {
   const out: ClipShot[] = [];
+  const said = (text: string) => /(?:^|[.;:]\s*)(?:Line \d+, )?([A-Z][\w'’-]*(?: [A-Z][\w'’-]*)?) says[^"]*"([^"]+)"/.exec(text);
   for (const m of prompt.matchAll(/^Shot (\d+) \((\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?) s\),?\s*(.*)$/gm)) {
-    const text = m[4].trim();
-    const said = /(?:^|[.;:]\s*)(?:Line \d+, )?([A-Z][\w'’-]*(?: [A-Z][\w'’-]*)?) says[^"]*"([^"]+)"/.exec(text);
-    out.push({ n: Number(m[1]), from: Number(m[2]), to: Number(m[3]), text, ...(said ? { speaker: said[1], line: said[2] } : {}) });
+    const text = m[4].trim(), w = said(text);
+    out.push({ n: Number(m[1]), from: Number(m[2]), to: Number(m[3]), text, ...(w ? { speaker: w[1], line: w[2] } : {}) });
+  }
+  // Requests with a start frame (D164) list what happens as "0–2 s: …" instead of shots. The review
+  // found no shots in them, so it had nothing to check the sound against and said "no audio" (D189).
+  if (!out.length) for (const m of prompt.matchAll(/^(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?) s: (.*)$/gm)) {
+    const text = m[3].trim(), w = said(text);
+    out.push({ n: out.length + 1, from: Number(m[1]), to: Number(m[2]), text, ...(w ? { speaker: w[1], line: w[2] } : {}) });
   }
   return out;
 }
@@ -66,7 +72,7 @@ export function clipReviewPrompt(o: { shots: ClipShot[]; pictures: { n: number; 
   const shotList = o.shots.map((s) => `Shot ${s.n} (${s.from}–${s.to} s): ${s.text}`).join("\n");
   const pics = o.pictures.map((p) => `Image ${p.n}: ${p.what}`).join("\n");
   const first = o.pictures.length + 1;
-  const speech = o.speech.length ? o.speech.map((f) => `Shot ${f.shot}: heard "${f.heard}"${f.notes.length ? ` (${f.notes.join("; ")})` : ""}`).join("\n") : "Not heard: no transcript.";
+  const speech = o.speech.length ? o.speech.map((f) => `Shot ${f.shot}: heard "${f.heard}"${f.notes.length ? ` (${f.notes.join("; ")})` : ""}`).join("\n") : "The sound wasn't checked (no transcript). Say nothing about the sound: don't say there is no audio.";
   return [
     "You are a film director's assistant reviewing one AI-generated video clip before the director approves it.",
     "",
