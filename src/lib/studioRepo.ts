@@ -640,6 +640,22 @@ export function addScene(db: DB, projectId: string, s: NewScene): string {
   return id;
 }
 
+/**
+ * Delete a scene with nothing in it yet (D190): no panels, shots or plan pictures, so nothing made
+ * is lost. A scene made by mistake (Paul's duplicate scene 9) could not be removed before.
+ */
+export function deleteEmptyScene(db: DB, sceneId: string) {
+  const s = db.select().from(t.scenes).where(eq(t.scenes.id, sceneId)).get();
+  if (!s) throw new Error("That scene wasn't found.");
+  if (db.select().from(t.panels).where(eq(t.panels.sceneId, sceneId)).all().length || db.select().from(t.shots).where(eq(t.shots.sceneId, sceneId)).all().length) {
+    throw new Error("This scene has panels, so it can't be deleted here.");
+  }
+  db.delete(t.plans).where(eq(t.plans.sceneId, sceneId)).run();
+  db.delete(t.animatics).where(eq(t.animatics.sceneId, sceneId)).run();
+  db.delete(t.scenes).where(eq(t.scenes.id, sceneId)).run();
+  persist(db);
+}
+
 /** Character slugs in a scene: its chosen cast, or everyone for older scenes. */
 export function sceneCastIds(db: DB, scene: { projectId: string; cast: unknown }): string[] {
   const chosen = (scene.cast as string[] | null) ?? [];

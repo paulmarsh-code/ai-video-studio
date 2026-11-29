@@ -3078,3 +3078,9 @@ The user approves at every stage. Gaps found against the app on 16 Nov:
   - When there's no transcript, the review is told to say nothing about the sound, rather than that there is none.
 - **General:** every clip made from a start frame.
 - **Reaches the generation through:** the picture check (the take review). Tested in `clipShotsFrames.d189.test.ts`.
+
+## D190: delete a scene that has no storyboard yet (29 Nov 2026)
+
+- **What went wrong.** Paul made a duplicate scene 9, "Jade makes it formal", by mistake, and there was no way to remove it.
+- **Decision.** A scene card with no panels has a "Delete this empty scene" link. It asks once, then removes the scene and its empty plan. A scene with panels or shots can't be deleted from here, so nothing made is ever lost this way.
+- **D38 check:** this is a correction control that stays out of the way. It only shows on empty scenes. Tested in `deleteEmptyScene.d190.test.ts`.

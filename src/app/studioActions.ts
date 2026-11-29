@@ -112,6 +112,9 @@ export async function movePanelAction(panelId: string, dir: -1 | 1) {
 export async function deletePanelAction(panelId: string) {
   return run((db) => studio.deletePanel(db, panelId));
 }
+export async function deleteEmptySceneAction(sceneId: string) {
+  return run((db) => studio.deleteEmptyScene(db, sceneId));
+}
 
 // Projects, scenes and the story (D18)
 export async function createProjectAction(p: studio.NewProject) {

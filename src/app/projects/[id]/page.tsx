@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import * as repo from "@/lib/repo";
 import { LibraryButton } from "@/components/LibraryButton";
 import { ProjectActions } from "@/components/ProjectActions";
+import { DeleteEmptyScene } from "@/components/DeleteEmptyScene";
 import { GENRE_PROFILES } from "@/lib/domain/genre";
 import { shapeLine } from "@/lib/domain/story";
 import { addCharacterToLibraryAction } from "@/app/actions";
@@ -105,7 +106,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                         );
                       })}
                     </ol>
-                  ) : <p className="text-sm text-neutral-600">Tell this scene&apos;s story to create its panels.</p>}
+                  ) : <div className="text-sm text-neutral-600"><p>Tell this scene&apos;s story to create its panels.</p><div className="mt-1"><DeleteEmptyScene sceneId={s.id} name={s.title} /></div></div>}
                   <p className="mt-2 flex flex-wrap gap-4 text-sm">
                     <Link className="text-blue-700 underline" href={`/projects/${id}/scenes/${s.id}/plan`}>Floor plan</Link>
                     <Link className="text-blue-700 underline" href={`/projects/${id}/scenes/${s.id}/clips`}>Make the clips</Link>
