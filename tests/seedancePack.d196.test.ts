@@ -49,7 +49,7 @@ describe("Seedance pack (D196)", () => {
   it("opens on the start frame, keeps Seedance's limits and prices the clip", () => {
     expect(pack.prompt).toContain("@Image1 is the first frame of this clip");
     expect(pack.seconds).toBeGreaterThanOrEqual(4);
-    expect(pack.seconds).toBeLessThanOrEqual(15);
+    expect(pack.seconds).toBeLessThanOrEqual(30);
     expect(pack.credits).toBe(Math.round(pack.seconds * SEEDANCE_CREDITS_PER_SEC));
     expect(pack.missing).toEqual([]);
   });
@@ -62,6 +62,10 @@ describe("Seedance pack (D196)", () => {
   it("keeps the clothes to a few words; the board holds the detail", async () => {
     const { shortWardrobe } = await import("../src/lib/domain/seedance");
     expect(shortWardrobe("Single-breasted navy two-piece trouser suit in medium-weight worsted wool with a structured shoulder; white silk blouse")).toBe("single-breasted navy two-piece trouser suit");
+  });
+  it("names a prop with no picture as missing", () => {
+    const m = seedancePack({ ...base, panels, props: [{ name: "pile of creator invoices" }] });
+    expect(m.missing).toContain("a picture of the pile of creator invoices");
   });
   it("says what is missing: a voice file or a wall picture", () => {
     const m = seedancePack({ ...base, panels, voices: { grace: "g-voice" }, views: base.views.filter((v) => v.assetId !== "wall-glass") });

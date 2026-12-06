@@ -1,5 +1,5 @@
 // The Seedance pack for a clip (D196): every reference numbered, and a prompt that names each one.
-// Seedance 2.5 (VidBudget) takes up to 30 pictures (@Image1…) and 10 voice files (@Audio1…) but no
+// Seedance 2.5 (VidBudget) takes 4 to 30 s (Dec 2026), up to 30 pictures (@Image1…) and 10 voice files (@Audio1…) but no
 // first frame, so everything that must stay the same has to arrive as a numbered reference.
 //
 // Visible failure it fixes: on scenes 7 and 9 the shelves behind Grace changed from scene to scene
@@ -14,7 +14,7 @@ import { ringSectors, viewSlice, viewsInSlice } from "./panorama";
 import type { CastMember, GeometryPlanData } from "./types";
 
 export const SEEDANCE_MIN_SEC = 4;
-export const SEEDANCE_MAX_SEC = 15;
+export const SEEDANCE_MAX_SEC = 30;
 export const SEEDANCE_MAX_IMAGES = 30;
 export const SEEDANCE_MAX_AUDIO = 10;
 /** VidBudget, Seedance 2.5 at 720P (December 2026): 30.4 credits a second, 200 credits = $1. */
@@ -74,7 +74,7 @@ function wallsFaced(plan: GeometryPlanData, p: ClipPanel): string[] {
   return viewsInSlice(sectors, viewSlice(plan, cam)).filter((v) => v.share >= 0.25).map((v) => v.name);
 }
 
-/** Each panel's seconds, fitted into Seedance's 4 to 15 s. */
+/** Each panel's seconds, fitted into Seedance's 4 to 30 s. */
 export function seedanceTimes(panels: ClipPanel[]): number[] {
   const times = panels.map((p) => shotSeconds(p));
   while (times.reduce((a, b) => a + b, 0) < SEEDANCE_MIN_SEC) times[times.length - 1]++;
@@ -126,6 +126,7 @@ export function seedancePack(i: SeedanceInput): SeedancePack {
 
   // 4. Props with a picture.
   const propN = i.props.map((x) => ({ ...x, n: add(x.assetId, `Prop: ${x.name}`) }));
+  for (const x of i.props) if (!x.assetId) missing.push(`a picture of the ${x.name}`);
 
   // Voices: each speaker's own file.
   const speakers = [...new Set(i.panels.flatMap((p) => p.dialogue.map((d) => d.characterId)))];

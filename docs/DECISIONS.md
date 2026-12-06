@@ -3144,3 +3144,12 @@ The user approves at every stage. Gaps found against the app on 16 Nov:
   4. **Start-frame requests** now say the wall behind is "every object on it the same and in the same place (nothing added, moved or removed)".
 - **How it reaches the generation.** The wall pictures and the prompt lines, in every start frame and every Seedance clip.
 - **Not yet.** Scenes 7 and 9 already filmed keep their shelves; scenes made from now on in this office use v06. Test on the next office clip before adding more.
+
+## D197: Every prop on screen has a picture (6 Dec 2026)
+
+- **Visible failure (Paul, scene 9 clip B part 2).** The neat pile of invoices on Grace's desk became pages scattered across it between part 1 and part 2.
+- **Cause.** The invoice pile had no picture in any reference: part 2's continuity still was a close-up of Gayle, so the pile was drawn from words.
+- **Rule.** (1) The Seedance pack lists "a picture of the <prop>" as missing for any prop in the scene that has none. (2) A part that carries on from a kept take uses a still from that take showing the whole set-up (the people and the props), not a close-up.
+- **How it reaches the generation.** The pack's missing list before spend; the continuity still as a reference.
+- **Not changed.** I first blamed a missing necklace on the short clothes line; Paul pointed out the necklace is there, so the clothes line stays as D196 has it.
+- **Tests.** `seedancePack.d196.test.ts` (8).
