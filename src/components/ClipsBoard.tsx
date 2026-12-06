@@ -3,6 +3,7 @@
 // Make the clips (D113): link each character, the venue and each key prop to its Kling Element,
 // then copy each clip's request into Kling (Omni-Ref, multi-shot).
 
+import { SeedancePack } from "./SeedancePack";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createClipJobsAction, requestElementsAction, reviewClipAction, setClipPictureAction, setKlingElementAction } from "@/app/studioActions";
@@ -302,7 +303,7 @@ function ClipReview({ sceneId, job, from, to }: { sceneId: string; job: KlingJob
   );
 }
 
-export function ClipsBoard({ projectId, projectCode, sceneId, rows, clips, list, pictures, jobs, making, issues = [], frameRequests = [], editors = {}, cast = [], aspect = "9:16" }: { projectId: string; projectCode: string; sceneId: string; rows: Row[]; clips: Clip[]; issues?: ClipPictureIssues[]; frameRequests?: SceneClipsView["frameRequests"]; editors?: SceneClipsView["editors"]; cast?: { id: string; name: string }[]; aspect?: "9:16" | "16:9"; list: { elements: KlingListed[]; updatedAt?: string }; pictures: PictureChoice[]; jobs: KlingJob[]; making: Making }) {
+export function ClipsBoard({ projectId, projectCode, sceneId, rows, clips, list, pictures, jobs, making, issues = [], frameRequests = [], seedance = [], editors = {}, cast = [], aspect = "9:16" }: { projectId: string; projectCode: string; sceneId: string; rows: Row[]; clips: Clip[]; issues?: ClipPictureIssues[]; frameRequests?: SceneClipsView["frameRequests"]; seedance?: SceneClipsView["seedance"]; editors?: SceneClipsView["editors"]; cast?: { id: string; name: string }[]; aspect?: "9:16" | "16:9"; list: { elements: KlingListed[]; updatedAt?: string }; pictures: PictureChoice[]; jobs: KlingJob[]; making: Making }) {
   const router = useRouter();
   const [api, setApi] = useState(false);
   const [busy, setBusy] = useState<number | "all" | null>(null);
@@ -414,6 +415,7 @@ export function ClipsBoard({ projectId, projectCode, sceneId, rows, clips, list,
               <p className="mt-1 text-sm text-neutral-600">Elements: {c.elements.length ? c.elements.map((e) => e.name).join(", ") : "none linked yet"}. Kling chooses the camera shots from the start frame and what happens.</p>
               {frameRequests[k] && <ClipFrames projectId={projectId} sceneId={sceneId} clip={c} clipKey={c.panels.join("-")} requests={frameRequests[k]} aspect={aspect} />}
               <ClipMoments sceneId={sceneId} panels={c.panels} editors={editors} cast={cast} />
+              {seedance[k] && <SeedancePack pack={seedance[k]} />}
               {c.missing.length > 0 && <p className="mt-1 text-sm text-amber-800">No Element for {c.missing.join(", ")}: drawn from the words alone, so {c.missing.length === 1 ? "it" : "they"} may not match from clip to clip.</p>}
               <pre className="mt-2 whitespace-pre-wrap rounded bg-neutral-50 p-2 text-xs text-neutral-800">{api ? c.prompt : c.webPrompt}</pre>
             </div>

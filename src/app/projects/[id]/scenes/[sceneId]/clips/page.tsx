@@ -44,7 +44,7 @@ export default async function ClipsPage({ params }: { params: Promise<{ id: stri
       <div className="mt-3"><PositionsBox sceneId={sceneId} positions={v.positions} planHref={`/projects/${id}/scenes/${sceneId}/plan`} /></div>
       <SceneLooks projectId={s.scene.projectId} projectCode={repo.getProject(db, s.scene.projectId)?.code ?? ""} sceneId={sceneId} people={v.people} when={v.when} />
       <KeptTakes sceneId={sceneId} kept={v.kept} panels={v.allPanels} />
-      <ClipsBoard projectId={s.scene.projectId} projectCode={repo.getProject(db, s.scene.projectId)?.code ?? ""} sceneId={sceneId} rows={v.rows} clips={v.clips} list={v.listed} pictures={v.pictures} issues={v.issues} frameRequests={v.frameRequests} editors={v.editors} cast={repo.getCast(db, s.scene.projectId).map((c) => ({ id: c.id, name: c.name }))} aspect={v.aspect} jobs={jobs} making={making} />
+      <ClipsBoard projectId={s.scene.projectId} projectCode={repo.getProject(db, s.scene.projectId)?.code ?? ""} sceneId={sceneId} rows={v.rows} clips={v.clips} list={v.listed} pictures={v.pictures} issues={v.issues} frameRequests={v.frameRequests} seedance={v.seedance} editors={v.editors} cast={repo.getCast(db, s.scene.projectId).map((c) => ({ id: c.id, name: c.name }))} aspect={v.aspect} jobs={jobs} making={making} />
     </div>
   );
 }

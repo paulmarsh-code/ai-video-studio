@@ -3084,3 +3084,63 @@ The user approves at every stage. Gaps found against the app on 16 Nov:
 - **What went wrong.** Paul made a duplicate scene 9, "Jade makes it formal", by mistake, and there was no way to remove it.
 - **Decision.** A scene card with no panels has a "Delete this empty scene" link. It asks once, then removes the scene and its empty plan. A scene with panels or shots can't be deleted from here, so nothing made is ever lost this way.
 - **D38 check:** this is a correction control that stays out of the way. It only shows on empty scenes. Tested in `deleteEmptyScene.d190.test.ts`.
+
+## D191: Seedance 2.5 test, one reference picture per camera direction (5 Dec 2026)
+
+- **What was tested.** Scene 5, panels 10–12 ("That slime ball guy you told me about?" / "Yes, him.") made again on Seedance 2.5 through VidBudget, by hand on its web form, with the same characters, café pictures, start frame and voice files as Kling's take 4. Four runs: test 1 (5 s, 480P, free credits), test 2 (8 s, 720P, 16:9), its retake, and the kept take (6 s, 720P, 9:16). About $3.10 in all.
+- **What Seedance did better than Kling.**
+  - Each line was said by the right person in their own voice on the first try. Seedance takes the voice files themselves as references (@Audio1, @Audio2), which matched more closely than Kling's voiced Elements.
+  - It accepted our made-up, photo-real characters (no "real person" refusal).
+  - It costs $0.152 a second at 720P, and failed jobs cost nothing.
+- **What went wrong, and the fixes.**
+  - **The background behind the second speaker.** Test 1 had only the opening start frame, so on the cut to Jade it invented a plain brick wall. Fix: Seedance takes up to 30 reference pictures, so give it **one picture for each camera direction** in the conversation: the opening shot on Samantha (@Image1) and a reverse shot on Jade past Samantha's shoulder (@Image8, drawn with the app's start-frame step), with "When the camera is on Jade, the shot looks exactly like @Image8". Jade's background then matched the room: glass door behind her, the window on her right. This is the 360-view idea working: a named view for every direction the camera faces.
+  - **Small facial reactions get bigger the more they're described.** "A small, brief wrinkle of the nose" in 1 s was right; adding "and a slight curl of the upper lip" over 2 s made a grimace from the first frame. Paul dropped the reaction. Rule for prompts: one feature, under a second, starting from the calm face in the start frame; or leave it out.
+  - **The frame shape was typed by hand and came out 16:9.** The show is 9:16. The shape must come from the project's own setting, never be chosen per clip.
+  - **The cup and drink rule** was left out of the first hand-written prompt; the app's prompt already has it, and it held once added back.
+- **Supplier note.** VidBudget takes only USDT, names no company and says it serves people who don't want an ID check. Fine for this test; not a supplier for Mind First or the product. If Seedance goes into the app, use a named, card-billed provider (Atlas Cloud, fal.ai or BytePlus ModelArk), keep each key on a daily spending cap, download results straight away (inputs and outputs are deleted after 72 hours), and poll for results (webhooks need a public address).
+- **Not built yet.** Nothing in the app changed. Before building Seedance in as a second provider, or making "a reverse-angle picture for the second speaker" a general rule for Kling too, test it on one more two-person clip in a different room (scene 7, office). (D38: it reaches the generation through the reference pictures and a prompt line.)
+
+## D192: Seedance scene 7 conversation; faces in background pictures get blanked (5 Dec 2026)
+
+- **What was tested.** Scene 7, the Grace and Chase conversation (Paul's new lines: Chase asks about his bonus, Grace "No, Chase. It's not about your bonus", "...why you've been holding back Jade's invoices, and everyone else's", Chase "I... haven't"), 15 s, 720P, 9:16, on Seedance 2.5 with two voice files (Grace's new voice, Chase's own) and one picture per camera direction: the view on Chase past Grace's shoulder (glass wall and door behind him) and the view on Grace past Chase's shoulder (awards wall behind her). 456 credits.
+- **Result.** The D191 rule held in a second room: both backgrounds stayed right on every cut, and the shot followed whoever spoke.
+- **New fault: faces in background artwork are blanked.** Seedance put white boxes over the face of the model in the framed ad-campaign picture on Grace's shelf (its real-person protection works on pictures inside the picture). Fixed in the edit by blurring that frame for the Grace shots. Rule for all venues and start frames meant for Seedance: posters, photos and ad pictures in the set show products, places or people from behind or at a distance, not a clear human face. It reaches the generation through the venue pictures and the start frame.
+
+## D193: Set dressing must agree with what people wear and which way things face (6 Dec 2026)
+
+- **Visible failure (scene 7, Paul's review).** The office description asked for "a jacket on the back of Grace's chair" and "sticky notes along the monitor edge". The start frames drew both literally: Grace wore her suit jacket *and* a second jacket hung on her chair (in the reverse shot it looked to be in front of her), and the sticky notes were on the back of the monitor, facing the visitor.
+- **Rules (general, any venue).**
+  1. A character's own clothing is not set dressing while they are wearing it in the scene: no "jacket over the chair" for someone whose jacket is on.
+  2. Anything stuck to or shown on a screen faces the person who uses it; from the other side only the plain back is seen.
+  3. (from D192) Pictures and posters in a set used on Seedance show products, places or people at a distance, not a clear face.
+- **How it reaches the generation.** Written into the start-frame request and the clip prompt (done by hand for the scene 7 remake: start frames CLIP1234 v03 and CLIP5 v02, both checked). To build: the venue's dressing list should be checked against the scene's clothes and the positions before a start frame is drawn.
+
+## D194: Insert shots take their background from the 360 view the camera faces (6 Dec 2026)
+
+- **Visible failure (scene 9, Paul's review).** The close-up of Grace's monitor is seen from Grace's seat, so behind the monitor should be what she faces: the glass partition and the open-plan office (the venue's "glass partition" view). The request I wrote said "shelves behind the monitor", so the picture showed the awards wall, which is behind *her*, not in front of her.
+- **Rule (general).** Every shot, inserts and close-ups of objects included, names which way the camera looks and takes its background from the venue's named view for that direction (the 360 views). For an object close-up "from X's side", the background is the view X faces.
+- **How it reaches the generation.** The start-frame request and the clip prompt say the direction and describe that view (done by hand for POT_HELDBACK_CLIP12_START_v03, checked against the four office views). To build: the app should choose the venue view for each start frame from the camera direction and pass that picture with the request, rather than relying on words.
+
+## D195: The app writes in what is behind each person, and the set dressing rules (6 Dec 2026)
+
+- **Visible failure.** D191–D194, all fixed by hand this week: a made-up wall behind the second speaker on a cut (scene 5, test 1), a second jacket on Grace's chair and sticky notes on the back of her monitor (scene 7), a blanked face in a framed advert (scene 7), and a close-up of Grace's monitor with the shelves behind her instead of the glass wall she faces (scene 9). Paul: these were prompt and reference faults that shouldn't have happened, on any model.
+- **What the app now does.**
+  1. **Behind each person, from the plan** (`behindEach` in `clips.ts`): for everyone in a clip, the camera is on the others' side of the room looking at them, so behind them is the venue view in that direction. The clip request says it outright: "What is behind each person, from every camera angle: behind Grace, the shelving wall; behind Gayle, the glass partition. A cut to another angle never puts a different wall, a window or a plain wall behind them."
+  2. **The start frame names the wall behind whoever it opens on** (replacing D187's "only what is on that side of the room"), and that wall's venue picture goes in ahead of the props, so it is never the picture cut off.
+  3. **A shot of one person or of a thing** (an insert, a close-up of a screen) is drawn with the views its panel camera faces, left to right (`viewSlice`/`viewsInSlice`, D20), and "nothing from the other side of the room" (D194).
+  4. **Set dressing** (`SET_DRESSING`, D192/D193) in every start-frame request and every clip request: nobody's clothes hang anywhere while they wear them; a screen faces its user, notes on that side, plain back from behind; pictures in the room show products, places or certificates, never a clear face.
+- **Already there.** The frame shape comes from the project for every Kling job and start frame (D19); the 16:9 slip in D191 was a hand-filled VidBudget form.
+- **Not built yet.** Passing an earlier scene's filmed still as the picture for a camera direction it already used (D194's stronger form), and Seedance as a second provider. Both wait for the head-to-head test D191 asks for.
+- **Tests.** `behindEach.d195.test.ts`; 821 pass.
+
+## D196: Backgrounds are locked from the room's 360, and the app writes the Seedance pack (6 Dec 2026)
+
+- **Visible failure (Paul, scenes 7 and 9).** The shelves behind Grace changed between scenes: a framed photo and a certificate on the second shelf in scene 7, not in scene 9. The office's 360 picture of the shelving wall matched neither: it had a globe, a framed photo of a woman's face, a jacket on Grace's chair and sticky notes on her monitor. Each scene's start frames had redrawn the wall from words and that picture, and the Seedance clips were put together by hand. Also, the 360 put the entrance door opposite Grace's desk and the glass partition on a side wall; both filmed scenes have the glass partition opposite her.
+- **Rule (Paul, general).** Each shot's positions (people and props) and camera angle decide which slice of the 360 is behind it. The venue's wall pictures are the truth for every scene in that venue, the character picture boards and voice files hold the people, and the prompt pulls it all together by reference number.
+- **What changed.**
+  1. **The venue 360 follows what was filmed.** Finance director's office: shelving wall 90°, glass partition 270° (opposite the shelving, so opposite Grace), entrance door and coat cupboard 180°, windows 0°. Venue views and both office scenes' plans updated.
+  2. **The shelving wall picture remade as the locked look** (v06): the scene 7 and 9 shelves (crystal awards, trailing plant, a certificate and a product photo, white and navy boxes, bottles, binders), no faces, no globe, no jacket on a chair, nothing stuck to the monitor, a clear desk (props come from each scene), plain wall at the left corner where the door wall is.
+  3. **The Seedance pack** (`domain/seedance.ts`, shown on each clip card): pictures numbered in upload order (start frame; the 360 wall behind each person from `behindEach`, or for a one-person or insert shot the walls its camera faces; each person's picture board and face; props), voice files numbered per speaker, the seconds within 4–15 s and the credits (30.4 a second). The prompt names each reference: "behind Grace, the built-in shelving wall, exactly as in @Image2", "every wall, shelf and object in those room pictures stays exactly as it is there… nothing added, moved, swapped or removed", "Grace speaks only in the voice of @Audio2", the timed moments, the set dressing rules, no music. It lists what is missing (a wall picture, a voice file, a picture board).
+  4. **Start-frame requests** now say the wall behind is "every object on it the same and in the same place (nothing added, moved or removed)".
+- **How it reaches the generation.** The wall pictures and the prompt lines, in every start frame and every Seedance clip.
+- **Not yet.** Scenes 7 and 9 already filmed keep their shelves; scenes made from now on in this office use v06. Test on the next office clip before adding more.

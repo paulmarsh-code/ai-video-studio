@@ -69,6 +69,42 @@ export function wallsBehind(plan: GeometryPlanData, ids: string[]): string[] {
   return [...out];
 }
 
+/**
+ * The wall behind each person (D195), by the venue's view names: the camera on someone is on the
+ * others' side of the room, looking at them, so behind them is the view in that direction. Scene 6
+ * and 7 by hand (D191): with "behind Grace, the shelving wall; behind Chase, the glass partition" in
+ * the request, the backgrounds held on every cut; without it, Kling and Seedance invented a wall.
+ */
+export function behindEach(plan: GeometryPlanData, ids: string[]): Record<string, string> {
+  const views = plan.views ?? [];
+  const at = (id: string) => plan.actors.find((a) => a.characterId === id)?.position;
+  const people = ids.filter((id) => at(id));
+  if (views.length < 2 || people.length < 2) return {};
+  const diff = (a: number, b: number) => { const d = Math.abs((((a - b) % 360) + 360) % 360); return Math.min(d, 360 - d); };
+  const out: Record<string, string> = {};
+  for (const p of people) {
+    const others = people.filter((q) => q !== p).map((q) => at(q)!);
+    const from = { x: others.reduce((s, o) => s + o.x, 0) / others.length, y: others.reduce((s, o) => s + o.y, 0) / others.length };
+    const a = at(p)!;
+    if (Math.hypot(a.x - from.x, a.y - from.y) < 1e-6) continue;
+    const look = (Math.atan2(a.y - from.y, a.x - from.x) * 180) / Math.PI;
+    out[p] = [...views].sort((x, y) => diff(x.directionDeg, look) - diff(y.directionDeg, look))[0].name;
+  }
+  return out;
+}
+
+/** "behind Grace, the shelving wall; behind Gayle, the glass partition" (D195). */
+export function behindWords(behind: Record<string, string>, name: (id: string) => string): string {
+  return Object.entries(behind).map(([id, view]) => `behind ${name(id)}, the ${view.replace(/^the\s+/i, "")}`).join("; ");
+}
+
+/**
+ * Set dressing that agrees with the people and the camera (D195, from D192 and D193): Grace wore her
+ * jacket and a second hung on her chair; the sticky notes were on the back of her monitor, facing
+ * the visitor; Seedance blanked the face in a framed advert on the shelf with white boxes.
+ */
+export const SET_DRESSING = "Nobody's clothes hang or lie anywhere while they are wearing them (no jacket over a chair for someone in their jacket). A screen faces the person who uses it, and anything stuck on it is on that side; from behind, only its plain back is seen. Pictures, posters and photos in the room show products, places or certificates, never a clear human face.";
+
 /** What happens has someone wearing or putting on their coat: arriving, leaving, outside (D179). */
 export const WEARS_OUTER = /\b(?:puts?|putting|pulls?|pulling|shrugs?|shrugging|slips?|slipping)\s+(?:on|into)\b[^.]*\b(?:coat|jacket|hat|scarf)|\b(?:coat|jacket|hat|scarf)\b[^.]*\b(?:puts?|putting|pulls?|pulling|shrugs?|slips?)\s+(?:it|them)\s+on\b(?!\s+(?:the|a|an|her|his|their)\b)|\b(?:coat|jacket)s?\s+(?:on|still on|buttoned|zipped)\b|\b(?:arriv\w*|walks? in|comes? in|steps? in|enters?|entering|leav\w*|heads? out|walks? out|goes? out|gets? up to go|outside|on the street|in the street)\b/i;
 
@@ -698,6 +734,9 @@ export function framesPrompt(panels: ClipPanel[], i: ClipInput, after?: KeptTake
     // The user's own words win (D167); the panels' place words are only used without them.
     if (i.positionsNote?.trim()) L.push(`Where everyone is: ${i.positionsNote.trim().replace(/\.$/, "")}.`);
     else if (starts.length) L.push(`Where everyone is at the start: ${starts.join("; ")}.`);
+    // What is behind each person, from the floor plan and the venue's views (D195).
+    const behind = behindWords(behindEach(i.plan, inClip), (id) => first(nameOf(id)));
+    if (behind) L.push(`What is behind each person, from every camera angle: ${behind}. A cut to another angle never puts a different wall, a window or a plain wall behind them.`);
     // The camera on whoever speaks (D187): Kling lip-syncs the face it shows, so it shows the speaker.
     const others = speakers.filter((id) => id !== lead);
     if (lead && start) L.push(`The clip opens on ${first(nameOf(lead))}, as framed in ${pic(1)}.`);
@@ -744,6 +783,7 @@ export function framesPrompt(panels: ClipPanel[], i: ClipInput, after?: KeptTake
       panels.some((p) => SIP.test(p.description) || p.dialogue.some((d) => SIP.test(d.delivery ?? ""))) || drinks.length ? "Nobody drinks or eats while saying a line: a sip comes before or after their words, never during them; while they speak the glass is away from their mouth and their lips move with every word." : "",
       ...onCall.map((c) => `${c.name} is on a phone call ${c.ends ? `until ${c.ends}` : "for the whole clip"}: the phone stays at their ear in the same hand, never put down or lowered before then, and they keep talking into it; anything else they do (a drink, a gesture) is with the other hand.`),
       "Each person keeps the feeling they're given to the very last frame: nobody smiles or softens unless what happens says so.",
+      SET_DRESSING,
       inClip.length > 1 ? `${and(names(inClip))} each appear once in the picture, never twice; no guest looks or dresses like any of them. When someone is somewhere new in a later shot (behind someone, then in front of them), they are only in the new place: the spot where they were in 图片1 or an earlier shot is empty or taken by a guest who looks nothing like them.` : "",
       ...panels.map((p, k) => { const m = k < panels.length - 1 ? leftIn(p.description) : null; return m ? `Once the ${m.thing} is ${m.how} the ${m.into}, it stays there to the end of the clip.` : ""; }),
       "No text, no logos.",
