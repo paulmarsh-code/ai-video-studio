@@ -302,7 +302,7 @@ export function panelPrompt(i: PanelPromptInput): PanelPrompt {
   const light = lightingOf(i.venueDescription ?? "");
   if (light) lines.push(`Lighting, identical in every picture of this scene: ${light} Same brightness, colour and mood as the other pictures of the scene; not darker, not brighter.`);
   // Posture (D37): anyone not simply standing is said, so no one stands who should be lying.
-  const posed = Object.entries(shot?.posture ?? {}).filter(([, e]) => e.pose !== "standing" || e.from);
+  const posed = Object.entries(shot?.posture ?? {}).filter(([, e]) => e.pose !== "standing" || e.from || e.by === "carried");
   // Someone walking in isn't at the spot yet (B3): "everyone around the table" contradicted it.
   const walkingIn = walkerIds.filter((id) => shownIds.includes(id)).map(name);
   if (spot) lines.push(`Where: ${sentence(spot)} Keep it in the picture wherever the camera would see it, always the same height and size. ${walkingIn.length ? `Everyone else keeps their own place and posture around it (${joinNames(walkingIn)} ${walkingIn.length === 1 ? "is" : "are"} walking in, not there yet)` : "Everyone keeps their own place and posture around it"}${/\b(sit|sits|sitting|seated|sofa|couch|bench|lie|lies|lying|bed)\b/i.test(spot) || posed.length ? "" : ", standing upright"}; no one leans on it or on the bar unless the moment says so.`);

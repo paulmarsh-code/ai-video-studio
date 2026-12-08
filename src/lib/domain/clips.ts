@@ -105,6 +105,43 @@ export function behindWords(behind: Record<string, string>, name: (id: string) =
  */
 export const SET_DRESSING = "Nobody's clothes hang or lie anywhere while they are wearing them (no jacket over a chair for someone in their jacket). A screen faces the person who uses it, and anything stuck on it is on that side; from behind, only its plain back is seen. Pictures, posters and photos in the room show products, places or certificates, never a clear human face.";
 
+/**
+ * The loose things in the room are the scene's props and nothing else (D198). Paul, scene 10's
+ * start frames: cups, brochures, a desk mat, a handbag on a chair and a second chair came and went
+ * from frame to frame, and the phone and monitor moved, because each picture dressed the desk
+ * afresh. Furniture and fittings come from the room pictures; everything loose is listed here.
+ */
+export function onlyTheseProps(names: string[]): string {
+  const list = names.map((n) => n.trim()).filter(Boolean);
+  return `${list.length ? `The only loose things in the room are: ${list.join("; ")}.` : "There are no loose things in the room."} Nothing else is on any desk, table, chair or the floor: no extra cups, papers, brochures, magazines, folders, bags, mats or clothes, and no extra chairs. Each one exists once and stays in the same place in every shot unless someone moves it: when someone picks one up, its place is left empty and there is never a second one. A screen keeps facing its user.`;
+}
+
+/**
+ * The camera a start frame opens on (D199): on the lead, seen past the others' shoulder, placed
+ * from the positions plan. Its slice of the room's 360 is the frame's background, so the walls
+ * behind are the same pixels for the same angle in every frame.
+ */
+export function overShoulderCamera(plan: GeometryPlanData, leadId: string, others: string[]): PlanCamera | undefined {
+  const at = (id: string) => plan.actors?.find((a) => a.characterId === id)?.position;
+  const L = at(leadId);
+  const O = others.map(at).filter(Boolean) as { x: number; y: number }[];
+  if (!L || !O.length) return undefined;
+  const o = { x: O.reduce((a, p) => a + p.x, 0) / O.length, y: O.reduce((a, p) => a + p.y, 0) / O.length };
+  const dx = L.x - o.x, dy = L.y - o.y, d = Math.hypot(dx, dy) || 1;
+  const ux = dx / d, uy = dy / d;
+  // Half a metre behind the others and a little to one side, looking at the lead.
+  const position = { x: o.x - ux * 0.6 - uy * 0.35, y: o.y - uy * 0.6 + ux * 0.35 };
+  return { id: "start-frame", name: "Start frame", preset: "main-ots", position, lookAt: { x: L.x, y: L.y }, fovDeg: 40, heightM: 1.5 };
+}
+
+/** A key prop's picture for the side a camera sees (D199): the side whose look is nearest the camera's. */
+export function propSideFor(f: { imageAssetId?: string; sides?: { lookDeg: number; imageAssetId: string }[] }, cam?: PlanCamera): string | undefined {
+  if (!cam || !f.sides?.length) return f.imageAssetId;
+  const look = (Math.atan2(cam.lookAt.y - cam.position.y, cam.lookAt.x - cam.position.x) * 180) / Math.PI;
+  const gap = (a: number) => { const d = Math.abs((((a - look) % 360) + 540) % 360 - 180); return d; };
+  return f.sides.slice().sort((a, b) => gap(a.lookDeg) - gap(b.lookDeg))[0].imageAssetId;
+}
+
 /** What happens has someone wearing or putting on their coat: arriving, leaving, outside (D179). */
 export const WEARS_OUTER = /\b(?:puts?|putting|pulls?|pulling|shrugs?|shrugging|slips?|slipping)\s+(?:on|into)\b[^.]*\b(?:coat|jacket|hat|scarf)|\b(?:coat|jacket|hat|scarf)\b[^.]*\b(?:puts?|putting|pulls?|pulling|shrugs?|slips?)\s+(?:it|them)\s+on\b(?!\s+(?:the|a|an|her|his|their)\b)|\b(?:coat|jacket)s?\s+(?:on|still on|buttoned|zipped)\b|\b(?:arriv\w*|walks? in|comes? in|steps? in|enters?|entering|leav\w*|heads? out|walks? out|goes? out|gets? up to go|outside|on the street|in the street)\b/i;
 

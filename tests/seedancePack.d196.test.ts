@@ -72,3 +72,43 @@ describe("Seedance pack (D196)", () => {
     expect(m.missing).toEqual(["a 360 picture of the glass partition", "Gayle's voice file"]);
   });
 });
+
+describe("Only the props are loose in the room (D198)", () => {
+  it("lists the props as the only loose things and rules out extras", async () => {
+    const { onlyTheseProps } = await import("../src/lib/domain/clips");
+    const t = onlyTheseProps(["the desk", "the pile of creator invoices"]);
+    expect(t).toContain("The only loose things in the room are: the desk; the pile of creator invoices.");
+    expect(t).toContain("no extra cups, papers, brochures, magazines, folders, bags, mats or clothes, and no extra chairs");
+  });
+});
+
+describe("Clothes words name the garment and anything worn on the face (D201)", () => {
+  it("skips a style intro and keeps glasses", async () => {
+    const { shortWardrobe } = await import("../src/lib/domain/seedance");
+    expect(shortWardrobe("Contemporary, expensive-looking British smart-casual executive style. Beautifully tailored deep midnight-navy two-piece suit with a fitted jacket")).toBe("beautifully tailored deep midnight-navy two-piece suit");
+    expect(shortWardrobe("Her usual navy two-piece trouser suit, white silk blouse, black pumps and watch, exactly as usual, plus dark rectangular-framed glasses (thin dark tortoiseshell-brown frames, as in scene 7), always worn. No bag.")).toBe("navy two-piece trouser suit, plus dark rectangular-framed glasses (thin dark tortoiseshell-brown frames, as in scene 7)");
+  });
+});
+
+describe("Height, framing and feelings (D202)", () => {
+  it("reads a height from the appearance words", async () => {
+    const { heightOf } = await import("../src/lib/domain/seedance");
+    expect(heightOf("Slim, lean build, approximately 5'7 (170 cm), always upright")).toBe("approximately 5'7 (170 cm)");
+    expect(heightOf("Medium build, UK size 12, approximately 5 ft 6 (168 cm)")).toBe("approximately 5 ft 6 (168 cm)");
+    expect(heightOf("no numbers here")).toBeUndefined();
+  });
+  it("rules out face-filling close-ups and unasked-for tears", () => {
+    const pack = seedancePack({ ...base, panels: [P(1, "Grace speaks.", [{ characterId: "grace", text: "Sick." }])] });
+    expect(pack.prompt).toContain("no shot closer than a medium close-up");
+    expect(pack.prompt).toContain("nobody cries or has tears in their eyes unless a moment says so");
+  });
+});
+
+describe("What is behind each person in a medium shot (D203)", () => {
+  it("adds a closer 360 slice per person and names it in the prompt", () => {
+    const panels = [P(1, "Gayle grips her notepad.", [{ characterId: "gayle", text: "It was Chase." }])];
+    const pk = seedancePack({ ...base, panels, closeBehind: (id) => `/slice?lead=${id}` });
+    expect(pk.images.filter((x) => x.href).map((x) => x.href)).toEqual(["/slice?lead=grace", "/slice?lead=gayle"]);
+    expect(pk.prompt).toContain("In medium shots and closer, the background is: behind Grace, exactly as in @Image3");
+  });
+});

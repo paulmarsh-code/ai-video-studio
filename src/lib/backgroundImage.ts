@@ -14,6 +14,7 @@ import { detectPeople } from "./peopleDetector";
 import { calibrationPrompt, horizonOf, readCalibration, ringSectors, roomCentre, viewScale, viewSlice, wallDistance, type ViewCalibration } from "./domain/panorama";
 import { getTextProvider } from "./providers/images";
 import * as repo from "./repo";
+import type { GeometryPlanData, PlanCamera } from "./domain/types";
 
 // A view picture spans about 90°. At 1,024 pixels for 90°, a medium shot's slice was about 300
 // to 400 pixels stretched to fill a 1,024-wide frame, so image 1's background was soft in every
@@ -245,7 +246,16 @@ export async function renderBackgroundForShot(db: DB, shotId: string): Promise<B
   const plan = full ? planForShot(full, shot.spec) : undefined;
   const cam = plan?.cameras.find((c) => c.id === shot.spec.cameraId);
   if (!scene || !plan || !cam) return null;
-  const ring = await ringForScene(db, shot.sceneId);
+  return sliceForCamera(db, shot.sceneId, plan, cam);
+}
+
+/**
+ * What a camera sees behind everyone, cut from the room's 360 ring (D199): the same pixels for the
+ * same angle in every scene at this venue. Used for storyboard shots and for clip start frames,
+ * whose camera is placed from the positions plan.
+ */
+export async function sliceForCamera(db: DB, sceneId: string, plan: GeometryPlanData, cam: PlanCamera): Promise<Buffer | null> {
+  const ring = await ringForScene(db, sceneId);
   if (!ring) return null;
   const slice = viewSlice(plan, cam);
   // Position of the left edge on the ring, moved into the first copy.

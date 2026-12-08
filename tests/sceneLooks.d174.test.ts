@@ -27,3 +27,11 @@ describe("When the scene is (D175)", () => {
     expect(p).toContain("It is a cold late-November afternoon");
   });
 });
+
+describe("A scene look has its own face picture (D201)", () => {
+  it("draws the face wearing what the scene picture shows, glasses included", () => {
+    const f = lookPrompt("face", "navy suit, dark rectangular-framed glasses");
+    expect(f).toContain("head-and-shoulders portrait");
+    expect(f).toContain("glasses, earrings, a hat");
+  });
+});

@@ -8,7 +8,7 @@ import { cleanBaseCode, storeAsset } from "@/lib/assetStore";
 import { getImageProvider, imageSettings, SIZES } from "@/lib/providers/images";
 import { frameVariant, recordDraw, testMode } from "@/lib/testRecords";
 import { renderLayoutForShot } from "@/lib/layoutImage";
-import { framePadding, renderBackgroundForShot } from "@/lib/backgroundImage";
+import { framePadding, renderBackgroundForShot, sliceForCamera } from "@/lib/backgroundImage";
 import { softBandLine } from "@/lib/domain/plate";
 import { drawsOnSet, pasteSet, renderBlockingOnSet } from "@/lib/onSet";
 import sharp from "sharp";
@@ -17,11 +17,12 @@ import { ensurePlate, plateNumbers, withoutGuests } from "@/lib/plateImage";
 import { ensureHeldItems } from "@/lib/heldItemsServer";
 import * as repo from "@/lib/repo";
 import { nameCharacterRefs } from "@/lib/namedRefs";
+import type { PlanCamera } from "@/lib/domain/types";
 
 export async function POST(req: Request) {
   const provider = getImageProvider();
   if (!provider) return NextResponse.json({ error: "No image provider is connected. Copy the prompt into ChatGPT and upload the image." }, { status: 501 });
-  const body = (await req.json()) as { projectId?: string; baseCode?: string; kind?: string; prompt?: string; refAssetIds?: string[]; size?: "portrait" | "landscape" | "square"; layoutShotId?: string; backgroundShotId?: string; blockingShotId?: string; baseAssetId?: string; test?: { panelCode: string; kind: "draw" | "correction" | "redraw"; variant: string; conflicts?: string[] } };
+  const body = (await req.json()) as { projectId?: string; baseCode?: string; kind?: string; prompt?: string; refAssetIds?: string[]; size?: "portrait" | "landscape" | "square"; layoutShotId?: string; backgroundShotId?: string; blockingShotId?: string; baseAssetId?: string; backgroundCamera?: { sceneId: string; camera: PlanCamera }; test?: { panelCode: string; kind: "draw" | "correction" | "redraw"; variant: string; conflicts?: string[] } };
   if (!body.projectId || !body.baseCode || !body.prompt) return NextResponse.json({ error: "projectId, baseCode and prompt are required" }, { status: 400 });
   const db = await getDb();
   const refs: { data: Buffer; mime: string; name: string }[] = (body.refAssetIds ?? []).map((id) => repo.getAsset(db, id)).filter((a) => a && fs.existsSync(a.path))
@@ -100,6 +101,20 @@ export async function POST(req: Request) {
       }
       body.backgroundShotId = undefined;
       body.layoutShotId = undefined;
+    }
+  }
+  // A clip's start frame (D199): image 1 is what its camera sees behind everyone, cut from the
+  // approved 360 at the camera the positions plan places, so the room is the same pixels for the
+  // same angle in every frame and every scene. Before this, each frame redrew the walls from the
+  // whole venue pictures and things moved.
+  if (body.backgroundCamera && !body.baseAssetId) {
+    const scene = repo.getScene(db, body.backgroundCamera.sceneId);
+    const plan = scene?.plan?.data;
+    const png = plan ? await sliceForCamera(db, body.backgroundCamera.sceneId, plan, body.backgroundCamera.camera).catch(() => null) : null;
+    if (png) {
+      refs.unshift({ data: Buffer.from(png), mime: "image/png", name: "background_from_360.png" });
+      imageOne = true;
+      body.prompt = `${body.prompt}\nImage 1 is the room behind everyone exactly as this camera sees it, cut from the room's approved 360 view: keep every wall, window, shelf and object in it exactly as it is and where it is, and draw the people and props in front of it.`;
     }
   }
   // The background this camera sees, cut from the room's 360° ring (D20).

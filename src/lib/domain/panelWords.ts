@@ -536,11 +536,17 @@ const POSES: { pose: Pose; re: RegExp }[] = [
 ];
 
 /** Postures, panel by panel (D37), given each panel's final positions (who walks, who has left). */
-export function posturesFromWords(plan: GeometryPlanData, panels: (WordsPanel & { blocking?: Record<string, PanelBlock> })[], people: { id: string; name: string }[], start?: { pose: Pose; on?: string }): Record<string, PoseEntry>[] {
+export function posturesFromWords(plan: GeometryPlanData, panels: (WordsPanel & { blocking?: Record<string, PanelBlock> })[], people: { id: string; name: string }[], start?: { pose: Pose; on?: string }, startEach: Record<string, { pose: Pose; on?: string }> = {}): Record<string, PoseEntry>[] {
   const props = plan.furniture ?? [];
   const byFirst = (w: string) => people.find((p) => p.name.split(/\s+/)[0].toLowerCase() === w.toLowerCase() || p.name.toLowerCase() === w.toLowerCase());
   const state = new Map<string, { pose: Pose; on?: string }>();
-  if (start) for (const a of plan.actors) state.set(a.characterId, { ...start });
+  // Each person's own start from the positions words (D204) wins over the setting's one for all:
+  // "standing and sitting around the desk" had put Chase, who stands, in a chair too.
+  const initial = new Map<string, { pose: Pose; on?: string }>();
+  for (const a of plan.actors) {
+    const st = startEach[a.characterId] ?? (a.pose && a.pose !== "standing" ? { pose: a.pose, ...(a.poseOn ? { on: a.poseOn } : {}) } : start);
+    if (st) { state.set(a.characterId, { ...st }); initial.set(a.characterId, st); }
+  }
   const onWords = (t: string | undefined) => {
     if (!t) return undefined;
     const hit = resolve(t, props, []);
@@ -560,6 +566,8 @@ export function posturesFromWords(plan: GeometryPlanData, panels: (WordsPanel & 
     for (const { pose, m } of found) {
       if (m.index < lastEnd) continue; // overlaps the one before
       const seg = pn.action.slice(prevEnd, m.index);
+      // "As her voice rises" is not getting up (D204): it stood Grace up mid-speech.
+      if (pose === "standing" && /^ris|^rose/.test(m[0]) && /\b(?:his|her|their|its|the|a|an)\s+[a-z][\w'-]*\s*$/i.test(seg)) continue;
       const who = subjectIn(seg, prevEnd === 0, byFirst);
       if (who) actor = who;
       prevEnd = lastEnd = m.index + m[0].length;
@@ -590,6 +598,8 @@ export function posturesFromWords(plan: GeometryPlanData, panels: (WordsPanel & 
         out[id] = { pose: here.pose, ...(here.on ? { on: here.on } : {}), by: here.by, why: here.why, ...(changed ? { from: before?.pose ?? "standing" } : {}) };
         if (!here.only) state.set(id, { pose: here.pose, ...(here.on ? { on: here.on } : {}) });
       } else if (before && before.pose !== "standing") out[id] = { ...before, by: "carried" };
+      // Up on their feet after starting seated (D204): said, so the seated start isn't used again.
+      else if ((initial.get(id)?.pose ?? "standing") !== "standing") out[id] = { pose: "standing", by: "carried" };
     }
     return out;
   });
@@ -606,8 +616,47 @@ export function postureWords(name: string, e: PoseEntry | undefined, pr: "she" |
     if (e.pose === "standing") return `${name} has just got up: ${subj} ${pr === "they" ? "are" : "is"} on ${pr === "she" ? "her" : pr === "he" ? "his" : "their"} feet now, no longer ${e.from}`;
     return `${name} ${has} just ${e.pose === "sitting" ? (e.from === "lying" ? "sat up" : "sat down") : e.pose === "lying" ? "lain down" : e.pose === "kneeling" ? "knelt down" : "crouched down"} and is ${word}${on} now (${subj} ${pr === "they" ? "were" : "was"} ${e.from} before)`;
   }
-  if (e.pose === "standing") return undefined;
+  if (e.pose === "standing") return e.by === "carried" ? `${name} is standing, still on ${pr === "she" ? "her" : pr === "he" ? "his" : "their"} feet from earlier: ${subj} ${has} not sat back down` : undefined;
   return `${name} is ${word}${on}${e.by === "carried" ? `, still ${word} as in the panel before: ${subj} ${has} not got up` : ""}`;
+}
+
+/**
+ * Each person's posture from the user's positions words (D204): "Grace sits behind the desk…
+ * Chase stands on the other side". The first sentence that starts with their name and says how
+ * they are decides it.
+ */
+export function posesFromPositions(note: string | undefined, plan: GeometryPlanData, people: { id: string; name: string }[]): Record<string, { pose: Pose; on?: string }> {
+  const out: Record<string, { pose: Pose; on?: string }> = {};
+  if (!note?.trim()) return out;
+  for (const sen of note.split(/(?<=[.;!?])\s+/)) {
+    const who = people.find((p) => new RegExp(String.raw`^\s*${p.name.split(/\s+/)[0]}\b`, "i").test(sen));
+    if (!who || out[who.id]) continue;
+    let best: { pose: Pose; idx: number; t?: string } | undefined;
+    for (const r of POSES) { r.re.lastIndex = 0; const m = r.re.exec(sen); if (m && (!best || m.index < best.idx)) best = { pose: r.pose, idx: m.index, t: m.slice(1).find((x) => x) }; }
+    if (!best) continue;
+    const hit = best.t ? resolve(best.t, plan.furniture ?? [], []) : undefined;
+    out[who.id] = { pose: best.pose, ...(best.pose !== "standing" && hit?.kind === "prop" ? { on: `the ${hit.f.name}` } : {}) };
+  }
+  return out;
+}
+
+/**
+ * How everyone is at a clip's first (or last) moment, where it differs from the positions words
+ * (D204): Grace stood up in clip 5, but clip 6's start frame and prompt still said "Grace sits
+ * behind the desk", so she gave her last line seated.
+ */
+export function postureSincePositions(posture: Record<string, PoseEntry> | undefined, startEach: Record<string, { pose: Pose; on?: string }>, ids: string[], name: (id: string) => string, pronoun: (id: string) => "she" | "he" | "they" | undefined, at: "start" | "end" = "start"): string {
+  const ws = ids.flatMap((id) => {
+    const e = posture?.[id];
+    const was = startEach[id]?.pose;
+    if (!e || !was) return [];
+    // A panel's posture is how it ends; its first frame is still how they were before ("from").
+    const pose = at === "start" && e.from ? e.from : e.pose;
+    if (pose === was) return [];
+    const w = postureWords(name(id), { pose, ...(pose !== "standing" && e.on ? { on: e.on } : {}), by: "carried" }, pronoun(id));
+    return w ? [w] : [];
+  });
+  return ws.length ? `By now: ${ws.join("; ")}. This comes after the positions above and overrides them.` : "";
 }
 
 /** The posture a scene setting gives everyone at the start (D37): "sitting round the kitchen table". */

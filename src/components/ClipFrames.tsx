@@ -15,7 +15,7 @@ import { PanelEditor } from "./PanelEditor";
 import { PlanThumb } from "./PlanThumb";
 
 async function draw(projectId: string, r: FrameRequest, size: "portrait" | "landscape", change?: string): Promise<string> {
-  const res = await fetch("/api/images/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId, baseCode: r.baseCode, kind: "start-frame", prompt: change?.trim() ? `${r.prompt}\nChange from the last version: ${change.trim()}` : r.prompt, refAssetIds: r.refAssetIds, size }) });
+  const res = await fetch("/api/images/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId, baseCode: r.baseCode, kind: "start-frame", prompt: change?.trim() ? `${r.prompt}\nChange from the last version: ${change.trim()}` : r.prompt, refAssetIds: r.refAssetIds, size, ...(r.backgroundCamera ? { backgroundCamera: r.backgroundCamera } : {}), ...(r.baseAssetId ? { baseAssetId: r.baseAssetId } : {}) }) });
   const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
   if (!res.ok || !j.id) throw new Error(j.error ?? `The picture couldn't be drawn (${res.status}).`);
   return j.id;

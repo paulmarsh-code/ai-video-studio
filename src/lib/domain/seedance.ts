@@ -9,7 +9,7 @@
 // venue picture goes with every clip that sees it, with a line that nothing on it moves.
 // Characters come from their picture boards, voices from their voice files.
 
-import { behindEach, drinkLine, DRINK, SET_DRESSING, shotSeconds, type ClipPanel } from "./clips";
+import { behindEach, drinkLine, DRINK, onlyTheseProps, SET_DRESSING, shotSeconds, type ClipPanel } from "./clips";
 import { ringSectors, viewSlice, viewsInSlice } from "./panorama";
 import type { CastMember, GeometryPlanData } from "./types";
 
@@ -32,15 +32,17 @@ export interface SeedanceInput {
   /** The venue's 360 pictures, one per wall, by view name. */
   views: { name: string; assetId: string }[];
   /** Each person's picture boards and clothes in this scene. */
-  people: Record<string, { front?: string; face?: string; wardrobe?: string }>;
+  people: Record<string, { front?: string; face?: string; wardrobe?: string; height?: string }>;
   /** Each person's voice file. */
   voices: Record<string, string>;
   startFrame?: string;
+  /** D203: a link to what is behind each person in a medium shot, cut from the 360. */
+  closeBehind?: (id: string) => string | undefined;
   props: { name: string; detail?: string; assetId?: string }[];
 }
 
 export interface SeedancePack {
-  images: { n: number; assetId: string; what: string }[];
+  images: { n: number; assetId: string; what: string; href?: string }[];
   audios: { n: number; assetId: string; what: string }[];
   prompt: string;
   seconds: number;
@@ -56,9 +58,22 @@ const first = (n: string) => n.trim().split(/\s+/)[0];
  * The clothes in a few words: the picture board holds the detail. A whole wardrobe description
  * (fabric weights, hem lengths, cufflinks) ran to 150 words a person and buried the clip's own lines.
  */
+/** A person's height from their appearance words (D202), e.g. "approximately 5'7 (170 cm)". */
+export function heightOf(appearance?: string): string | undefined {
+  const m = appearance?.match(/(?:approximately|about|around)?\s*\d\s*(?:'|’|ft)\s*\d+(?:\s*"|\s*in)?(?:\s*\(\d{3}\s*cm\))?|\d{3}\s*cm/i);
+  return m ? m[0].trim() : undefined;
+}
+
 export function shortWardrobe(w: string): string {
-  const head = w.trim().split(/\s+in\s+|\s+with\s+|[,;.]/)[0].trim();
-  return head.split(/\s+/).slice(0, 10).join(" ").replace(/^./, (c) => c.toLowerCase());
+  const parts = w.split(/[;.]|,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean);
+  const GARMENT = /\b(suit|jacket|blazer|shirt|blouse|dress|coat|trousers|jeans|top|jumper|sweater|skirt|cardigan|hoodie|tracksuit|waistcoat|polo|t-shirt)\b/i;
+  // D201: what is worn on the head or face goes in the words too, or Seedance draws whatever it likes.
+  const WORN = /\b(glasses|spectacles|sunglasses|necklace|earrings|hat|cap|scarf|tie|headband)\b/i;
+  const head = (x: string) => x.split(/\s+in\s+|\s+with\s+|\s+made\s+of\s+|\(/)[0].trim().split(/\s+/).slice(0, 10).join(" ");
+  const main = parts.find((x) => GARMENT.test(x));
+  const worn = parts.filter((x) => WORN.test(x) && x !== main && !/^no\b/i.test(x)).map((x) => { const m = x.match(/[^,]*\b(?:glasses|spectacles|sunglasses|necklace|earrings|hat|cap|scarf|tie|headband)\b(?:\s*\([^)]*\))?/i); return (m ? m[0] : x).trim(); });
+  const out = [main ? head(main) : head(parts[0] ?? w), ...worn].filter(Boolean).join(", ");
+  return out.replace(/^(her|his|their)\s+usual\s+/i, "").replace(/^./, (c) => c.toLowerCase());
 }
 
 /** Who a panel is on: whoever speaks, else whoever it is about, else the first person seen. */
@@ -81,6 +96,9 @@ export function seedanceTimes(panels: ClipPanel[]): number[] {
   while (times.reduce((a, b) => a + b, 0) > SEEDANCE_MAX_SEC) { const k = times.indexOf(Math.max(...times)); if (times[k] <= 2) break; times[k]--; }
   return times;
 }
+
+/** Silent moments that move someone (walking in or out), not reactions to a line (D205). */
+const SILENT_MOVE = /\b(?:walks?|walking|storms?|strides?|leaves?|leaving|exits?|enters?|comes?\s+in|goes?\s+out|turns?\s+(?:sharply\s+)?on\s+(?:his|her|their)\s+heel|runs?|hurries|sits?\s+down|stands?\s+up|picks?\s+up|puts?\s+down)\b/i;
 
 export function seedancePack(i: SeedanceInput): SeedancePack {
   const nameOf = (id: string) => i.cast.find((c) => c.id === id)?.name ?? id;
@@ -114,6 +132,16 @@ export function seedancePack(i: SeedanceInput): SeedancePack {
     wallN[w] = add(v?.assetId, `The room's ${plainView(w)} (360 view)`);
   }
 
+  // 2b. What is behind each person in a closer shot (D203), from the 360, so a cut in never
+  //     redraws the shelves at the new size.
+  const closeN: Record<string, number> = {};
+  if (i.closeBehind) for (const [id, w] of Object.entries(behind)) {
+    const href = i.closeBehind(id);
+    if (!href || images.length >= SEEDANCE_MAX_IMAGES) continue;
+    images.push({ n: images.length + 1, assetId: `close-${id}`, href, what: `Behind ${nameOf(id)} in a medium shot (${plainView(w)}, from the 360)` });
+    closeN[id] = images.length;
+  }
+
   // 3. The people: whole look, then face.
   const looks: string[] = [];
   for (const id of who) {
@@ -121,7 +149,7 @@ export function seedancePack(i: SeedanceInput): SeedancePack {
     const a = add(p.front, `${nameOf(id)}: picture board`);
     const b = add(p.face, `${nameOf(id)}: face`);
     if (!a && !b) { missing.push(`${nameOf(id)}'s picture board`); continue; }
-    looks.push(`${first(nameOf(id))} is the person in ${img(a ?? b)}${a && b ? `, with the face in ${img(b)}` : ""}${p.wardrobe?.trim() ? `, in ${shortWardrobe(p.wardrobe)}` : ""}.`);
+    looks.push(`${first(nameOf(id))} is the person in ${img(a ?? b)}${a && b ? `, with the face in ${img(b)}` : ""}${p.wardrobe?.trim() ? `, in ${shortWardrobe(p.wardrobe)}` : ""}${p.height ? `; ${p.height} tall, the same height in every shot, sitting or standing (when seated, an upright adult of that height with the shoulders well above the desk)` : ""}.`);
   }
 
   // 4. Props with a picture.
@@ -154,16 +182,25 @@ export function seedancePack(i: SeedanceInput): SeedancePack {
     const k = i.panels.findIndex((p) => String(p.order) === order);
     if (k >= 0) L.push(`In the ${i.panels.length > 1 ? `shot at ${times.slice(0, k).reduce((a, b) => a + b, 0)} s` : "shot"}, the camera faces ${w.map(wallRef).join(", then ")}${w.length > 1 ? " (left to right)" : ""}, and nothing from the other side of the room.`);
   }
+  const closer = Object.entries(closeN).map(([id, n]) => `behind ${first(nameOf(id))}, exactly as in ${img(n)}`);
+  if (closer.length) L.push(`In medium shots and closer, the background is: ${closer.join("; ")}: the same shelves, objects and their sizes, not redrawn.`);
   if (walls.some((w) => wallN[w])) L.push(`Every wall, shelf and object in those room pictures stays exactly as it is there, in every shot: the same things on the same shelves in the same places, nothing added, moved, swapped or removed.`);
 
   // What happens, in order.
   L.push("What happens, in order:");
   let t = 0;
   i.panels.forEach((p, k) => {
-    const on = onWhom(p);
+    // A silent reaction after someone's line (D205): Seedance acted it big (a palm held up, a
+    // shrug, a smirk) and Paul cut all three. The camera stays on the speaker; the reaction is
+    // only seen past their shoulder, small and still. Not for walking in or out.
+    const prevLine = k > 0 ? i.panels[k - 1].dialogue[i.panels[k - 1].dialogue.length - 1] : undefined;
+    const reactor = !p.dialogue.length && prevLine ? onWhom(p) : undefined;
+    const reaction = !!reactor && reactor !== prevLine!.characterId && !SILENT_MOVE.test(p.description);
+    const on = reaction ? prevLine!.characterId : onWhom(p);
     const wall = on ? behind[on] : undefined;
     const lines = p.dialogue.map((d) => `${first(nameOf(d.characterId))} says${p.emotion ? `, ${p.emotion.trim().replace(/\.$/, "")}` : ""}${d.delivery?.trim() ? ` (${d.delivery.trim().replace(/\.$/, "")})` : ""}, naturally, accurate lip-sync: "${d.text.trim()}"`).join(" Then ");
-    L.push(`${t}–${t + times[k]} s${on ? ` (on ${first(nameOf(on))}${wall ? `, the ${plainView(wall)} behind` : ""})` : ""}: ${p.description.trim().replace(/\.$/, "")}.${lines ? ` ${lines}` : " No one speaks."}`);
+    const shot = (p.spec as { shot?: string }).shot?.trim();
+    L.push(`${t}–${t + times[k]} s${on ? ` (on ${first(nameOf(on))}${shot ? `, ${shot}` : ""}${wall ? `, the ${plainView(wall)} behind` : ""})` : ""}: ${p.description.trim().replace(/\.$/, "")}.${lines ? ` ${lines}` : " No one speaks."}${reaction ? ` The camera stays on ${first(nameOf(on!))}; ${first(nameOf(reactor!))}'s reaction is seen only past ${first(nameOf(on!))}'s shoulder, small and still, just in the face: no shrug, smirk, hand gesture, nod or head shake.` : ""}`);
     t += times[k];
   });
 
@@ -180,6 +217,10 @@ export function seedancePack(i: SeedanceInput): SeedancePack {
   if (withPic.length) L.push(`Props: ${withPic.map((x) => `the ${x.name} as in ${img(x.n)}`).join("; ")}. Each stays where it is unless someone moves it, then stays where they leave it.`);
   const drinks = i.props.map((x) => x.name).filter((n) => DRINK.test(n));
   L.push(drinks.length ? drinkLine(drinks, seconds) : "Nobody drinks; no cups or glasses appear that aren't already there.");
+  L.push(onlyTheseProps(i.props.map((x) => { const n = propN.find((y) => y.name === x.name)?.n; return `the ${x.name}${n ? ` (as in ${img(n)})` : x.detail ? ` (${x.detail.replace(/\.$/, "")})` : ""}`; })));
+  // D202: no face filling the frame, and feelings without tears unless the words say so.
+  L.push("Framing: no shot closer than a medium close-up (head and shoulders, with the room visible behind); a face never fills the frame. Keep everyone's size true to the room and to each other.");
+  L.push("Feelings show in the voice, face and body as the moments say; nobody cries or has tears in their eyes unless a moment says so.");
   L.push(SET_DRESSING);
   L.push("Sound: the voices, clear, over a quiet room murmur at the same level throughout; no music at all. No text, no logos.");
 

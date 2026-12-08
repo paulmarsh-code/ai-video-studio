@@ -17,8 +17,8 @@ export function SeedancePack({ pack }: { pack: Pack }) {
       <ol className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-5">
         {pack.images.map((x) => (
           <li key={x.n} className="text-xs">
-            <a href={`/api/assets/${x.assetId}`} download={`${x.n}_${x.what.replace(/[^A-Za-z0-9]+/g, "_").slice(0, 40)}.png`} title="Download">
-              <img src={`/api/assets/${x.assetId}`} alt={x.what} className="max-h-28 rounded border border-neutral-200" />
+            <a href={x.href ?? `/api/assets/${x.assetId}`} download={`${x.n}_${x.what.replace(/[^A-Za-z0-9]+/g, "_").slice(0, 40)}.png`} title="Download">
+              <img src={x.href ?? `/api/assets/${x.assetId}`} alt={x.what} className="max-h-28 rounded border border-neutral-200" />
             </a>
             <span className="font-medium">@Image{x.n}</span> {x.what}
           </li>

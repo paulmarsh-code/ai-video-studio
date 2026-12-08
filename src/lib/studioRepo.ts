@@ -21,7 +21,7 @@ import { addMovementMarks, asStaging, propsAsAreas, planProps, propHeight, props
 import { LAYOUT_RULES } from "./domain/director";
 import { applyRoom, boundsFor, groupCentre, roomFor, roomOf, type RoomSize } from "./domain/room";
 import { carryBlocking, type BlockEntry } from "./domain/blocking";
-import { blockingFromWords, posturesFromWords, startPose } from "./domain/panelWords";
+import { blockingFromWords, posesFromPositions, posturesFromWords, startPose } from "./domain/panelWords";
 import { aimToInclude, planForShot, readCamera } from "./domain/geometry";
 import { levelsFromWords, withAreas } from "./domain/levels";
 import { getAnimatic, getCast, saveAnimatic, type AnimaticTimeline } from "./repo";
@@ -1254,7 +1254,7 @@ export function applyPanelWords(db: DB, sceneId: string): boolean {
   const now = panelsOf(db, sceneId).map((p) => ({ p, sh: shotForPanel(db, p.id) })).filter((x): x is { p: typeof x.p; sh: NonNullable<typeof x.sh> } => !!x.sh);
   const poses = posturesFromWords(plan.data, now.map(({ p, sh }) => ({
     action: p.description, subjectId: sh.spec.subjectId ?? sh.spec.speakerId ?? sh.spec.visibleIds[0], visibleIds: sh.spec.visibleIds, at: sh.spec.at, blocking: sh.spec.blocking,
-  })), people, startPose(asStaging(scene.staging).spot, plan.data));
+  })), people, startPose(asStaging(scene.staging).spot, plan.data), posesFromPositions(getPositionsNote(db, sceneId), plan.data, people));
   let posed = false;
   now.forEach(({ sh }, k) => {
     const next = Object.keys(poses[k]).length ? poses[k] : undefined;

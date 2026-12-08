@@ -6,14 +6,16 @@ import { and, eq } from "drizzle-orm";
 import * as t from "@/db/schema";
 import { planForShot } from "./domain/geometry";
 import { carryBlocking } from "./domain/blocking";
-import type { GeometryPlanData, ShotSpec } from "./domain/types";
+import type { GeometryPlanData, PlanCamera, ShotSpec } from "./domain/types";
 export type { ClipFrames };
 import * as repo from "./repo";
 import * as studio from "./studioRepo";
-import { SET_DRESSING, WEARS_OUTER, behindEach, clipKey, elementKey, leadOf, whenLine, sceneClips, type Clip, type ClipFrames, type ClipPanel } from "./domain/clips";
+import { SET_DRESSING, WEARS_OUTER, onlyTheseProps, overShoulderCamera, propSideFor, behindEach, clipKey, elementKey, leadOf, whenLine, sceneClips, type Clip, type ClipFrames, type ClipPanel } from "./domain/clips";
 import { ringSectors, viewSlice, viewsInSlice } from "./domain/panorama";
 import { isSetPiece } from "./domain/setRender";
-import { seedancePack, type SeedancePack } from "./domain/seedance";
+import { heightOf, seedancePack, type SeedancePack } from "./domain/seedance";
+import { posesFromPositions, postureSincePositions, posturesFromWords, startPose } from "./domain/panelWords";
+import { asStaging } from "./domain/story";
 import { withPiecePictures } from "./setImage";
 import { setPicturesOf } from "./domain/setPictures";
 
@@ -61,7 +63,7 @@ export interface SceneClipsView {
 }
 
 /** A picture to draw (D164): its words and reference pictures, sent to the app's picture route. */
-export interface FrameRequest { baseCode: string; prompt: string; refAssetIds: string[] }
+export interface FrameRequest { baseCode: string; prompt: string; refAssetIds: string[]; backgroundCamera?: { sceneId: string; camera: PlanCamera }; baseAssetId?: string }
 
 /**
  * The words for a clip's start or end frame (D164): a still from the film, drawn from the
@@ -79,6 +81,8 @@ export function framePrompt(o: { which: "start" | "end"; positions?: string; ven
     o.people.length ? `The people, each exactly as in their attached picture (the same face, hair and clothes): ${o.people.map((p) => `${p.name}${p.where && !o.positions?.trim() ? `, ${p.where.replace(/\.$/, "")}` : ""}`).join("; ")}.` : "",
     o.props.length ? `Props, each as in its attached picture where there is one: ${o.props.map((p) => `${p.name}${p.detail ? ` (${p.detail.replace(/;\s*see (?:the )?reference image.*$/i, "")})` : ""}`).join("; ")}.` : "",
     o.positions?.trim() ? `Where everyone is: ${o.positions.trim().replace(/\.$/, "")}.` : "",
+    // D198: the props are the only loose things; nothing is added or moved between frames.
+    onlyTheseProps(o.props.map((p) => `the ${p.name}${p.detail ? ` (${p.detail.replace(/;\s*see (?:the )?reference image.*$/i, "").replace(/\.$/, "")})` : ""}`)),
     `${o.which === "start" ? "The moment the clip starts" : "The moment the clip ends"}: ${o.moment.trim().replace(/\.$/, "")}.`,
     "Frame it as a film would open on this moment, so everyone who matters is in the picture and where they stand relative to each other is clear.",
     // Facing and hiding as the words say, not posed for the camera (D167): Chase faced the
@@ -195,6 +199,14 @@ export function buildSceneClips(db: DB, sceneId: string): SceneClipsView | null 
   const frames = studio.getClipFrames(db, sceneId);
   const positionsNote = studio.getPositionsNote(db, sceneId);
   const when = studio.getSceneWhen(db, sceneId);
+  // Postures through the scene, worked out now from the words (D204), and each person's start
+  // from the positions words: a later clip says who is up when the positions still say seated.
+  const castPeople = cast.map((c) => ({ id: c.id, name: c.name }));
+  const startEach = posesFromPositions(positionsNote, plan, castPeople);
+  const livePoses = posturesFromWords(plan, panels.map((p) => ({ action: p.description, subjectId: p.spec.subjectId ?? p.spec.speakerId ?? p.spec.visibleIds[0], visibleIds: p.spec.visibleIds, at: p.spec.at, blocking: p.spec.blocking })), castPeople, startPose(asStaging(s.scene.staging ?? {}).spot, plan), startEach);
+  const poseAt = Object.fromEntries(panels.map((p, k) => [p.order, livePoses[k]]));
+  const pronounOf = (id: string) => (cast.find((c) => c.id === id) as { pronoun?: string } | undefined)?.pronoun as "she" | "he" | "they" | undefined;
+  const nowNote = (order: number, ids: string[], at: "start" | "end") => [positionsNote, postureSincePositions(poseAt[order], startEach, ids, (id) => cast.find((c) => c.id === id)?.name.split(/\s+/)[0] ?? id, pronounOf, at)].filter(Boolean).join(" ");
   const clips = sceneClips({ panels, cast, plan, venue: { id: s.venue.id, name: s.venue.name }, crowd, elements, kept: kept.map((k) => ({ from: k.from, to: k.to, frameAssetId: k.frameAssetId })), frames, positionsNote, when, coatOff, voicedOf });
   const held = [...new Set(panels.flatMap((p) => (p.spec.props ?? []).map((x) => x.name)))];
   const pieces = (plan.furniture ?? []).filter(isSetPiece).map((f) => f.name);
@@ -227,6 +239,10 @@ export function buildSceneClips(db: DB, sceneId: string): SceneClipsView | null 
   const propPics = (plan.furniture ?? []).filter((f) => f.imageAssetId).map((f) => ({ name: f.name, detail: f.detail, assetId: f.imageAssetId! }));
   const staged = ((s.scene.staging ?? {}) as { props?: { name: string; detail?: string; imageAssetId?: string }[] }).props ?? [];
   const nameOf = (id: string) => cast.find((c) => c.id === id)?.name ?? id;
+  // D200: a clip whose start frame has the same camera as an earlier clip's starts from that
+  // frame, changing only the people, so the room, desk and door are the same pixels.
+  const camsSoFar: { key: string; cam: PlanCamera; frame?: string }[] = [];
+  const sameCam = (a: PlanCamera, b: PlanCamera) => Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y) < 0.05 && Math.hypot(a.lookAt.x - b.lookAt.x, a.lookAt.y - b.lookAt.y) < 0.05;
   const frameRequests = clips.map((c) => {
     const ps = c.panels.map((o) => panels.find((p) => p.order === o)!).filter(Boolean);
     const who = [...new Set(ps.flatMap((p) => [...p.spec.visibleIds, ...p.dialogue.map((d) => d.characterId)]))].filter((id) => !plan.actors?.length || plan.actors.some((a) => a.characterId === id));
@@ -247,14 +263,22 @@ export function buildSceneClips(db: DB, sceneId: string): SceneClipsView | null 
     const facingPics = viewPics.filter((v) => facing.includes(v.name)).map((v) => v.imageAssetId!);
     const otherPics = viewPics.filter((v) => !facing.includes(v.name)).map((v) => v.imageAssetId!);
     // The wall the camera faces goes in before the props, so it is never the one cut off.
-    const refAssetIds = [...who.flatMap(refsOf), ...facingPics, ...propPics.map((x) => x.assetId), ...staged.flatMap((x) => (x.imageAssetId ? [x.imageAssetId] : [])), ...otherPics].slice(0, 14);
+    // D199: the start frame's camera, from the positions plan; its 360 slice is the background and
+    // each key prop goes in as the side that camera sees.
+    const frameCam = lead ? overShoulderCamera(startPlan, lead, who.filter((id) => id !== lead)) : cam;
+    const sidePics = (plan.furniture ?? []).filter((f) => f.imageAssetId || f.sides?.length).map((f) => propSideFor(f, frameCam)).filter(Boolean) as string[];
+    const refAssetIds = [...who.flatMap(refsOf), ...facingPics, ...sidePics, ...staged.flatMap((x) => (x.imageAssetId ? [x.imageAssetId] : [])), ...otherPics].slice(0, 14);
     const L = lead ? nameOf(lead).split(/\s+/)[0] : "";
     const onLead = lead ? ` The camera is on ${L}, who acts first: ${L}'s face towards the camera, seen past ${past.join(" and ")}'s shoulder at the edge of the frame. ${leadView ? `Behind ${L} is the room's ${leadView.replace(/^the\s+/i, "")}, exactly as in its attached venue picture, every object on it the same and in the same place (nothing added, moved or removed), and nothing else: no other wall, window or plain wall.` : `Behind ${L} is only what is on that side of the room, where the positions above put everyone (so a window someone else sits by is not behind ${L}).`}` : "";
     const onView = !lead && seen.length ? ` The camera faces the room's ${seen.map((n) => n.replace(/^the\s+/i, "")).join(", then ")}${seen.length > 1 ? " (left to right)" : ""}: that is what is behind, exactly as in the attached venue picture${seen.length > 1 ? "s" : ""}, every object on it the same and in the same place, and nothing from the other side of the room.` : "";
+    const earlier = frameCam ? camsSoFar.slice().reverse().find((x) => x.frame && sameCam(x.cam, frameCam)) : undefined;
+    if (frameCam) camsSoFar.push({ key: clipKey(c.panels), cam: frameCam, frame: frames[clipKey(c.panels)]?.start });
     const make = (which: "start" | "end", p: ClipPanel) => ({
+      ...(which === "start" && earlier?.frame ? { baseAssetId: earlier.frame } : {}),
+      ...(which === "start" && frameCam ? { backgroundCamera: { sceneId, camera: frameCam } } : {}),
       baseCode: `${project.code}_${(s.scene.title ?? "SCENE").replace(/[^A-Za-z0-9]+/g, "").slice(0, 12).toUpperCase()}_CLIP${clipKey(c.panels)}_${which.toUpperCase()}`,
       refAssetIds,
-      prompt: framePrompt({ which, when, positions: positionsNote, venue: s.venue!.name, venueDescription: s.venue!.description ?? undefined, crowd, aspect: studio.projectAspect(db, projectId), people: who.map((id) => ({ name: nameOf(id), where: (p.spec.where ?? {})[id] })), props, moment: `${p.description}${p.dialogue[0] ? ` (${nameOf(p.dialogue[0].characterId).split(/\s+/)[0]} is about to say: "${p.dialogue[0].text}")` : ""}${which === "start" ? onLead || onView : ""}` }),
+      prompt: (which === "start" && earlier?.frame ? "Picture 1 is the approved start frame of an earlier clip, from this same camera. Keep everything in it exactly as it is and where it is: the room, the walls and the door, the desk and every thing on it, the chairs, the light and the framing. Change only the people, to this clip's moment below.\n" : "") + framePrompt({ which, when, positions: nowNote(p.order, who, which), venue: s.venue!.name, venueDescription: s.venue!.description ?? undefined, crowd, aspect: studio.projectAspect(db, projectId), people: who.map((id) => ({ name: nameOf(id), where: (p.spec.where ?? {})[id] })), props, moment: `${p.description}${p.dialogue[0] ? ` (${nameOf(p.dialogue[0].characterId).split(/\s+/)[0]} is about to say: "${p.dialogue[0].text}")` : ""}${which === "start" ? onLead || onView : ""}` }),
     });
     return { start: make("start", ps[0]), end: make("end", ps[ps.length - 1]) };
   });
@@ -269,14 +293,20 @@ export function buildSceneClips(db: DB, sceneId: string): SceneClipsView | null 
       const base = (profiles[id] ?? {}) as { wardrobe?: string; refs?: Record<string, string> };
       const refs = look?.refs?.front ? look.refs : base.refs ?? {};
       const front = !wearing && look?.off?.front ? look.off.front : refs.front ?? refs.back;
-      return [id, { front, face: refs.face, wardrobe: look?.wardrobe ?? base.wardrobe }];
+      return [id, { front, face: refs.face, wardrobe: look?.wardrobe ?? base.wardrobe, height: heightOf((profiles[id] as { appearance?: string } | undefined)?.appearance) }];
     }));
     const voices = Object.fromEntries(who.flatMap((id) => { const e = elements[elementKey.voice(id)]; return e?.id ? [[id, e.id]] : []; }));
-    const props = [...propPics.map((x) => ({ name: x.name, detail: x.detail, assetId: x.assetId })), ...staged.filter((x) => !propPics.some((y) => y.name === x.name)).map((x) => ({ name: x.name, detail: x.detail, assetId: x.imageAssetId }))];
+    // A key prop with pictures from each side (D199) goes in once per side, named by the wall the
+    // camera faces when it sees that side, so a cut to the other angle keeps the same desk.
+    const wallAt = (deg: number) => (startPlan.views ?? []).slice().sort((a, b) => Math.abs((((a.directionDeg - deg) % 360) + 540) % 360 - 180) - Math.abs((((b.directionDeg - deg) % 360) + 540) % 360 - 180))[0]?.name;
+    const keyProps = (plan.furniture ?? []).filter((f) => f.sides?.length).flatMap((f) => f.sides!.map((sd) => ({ name: `${f.name}, with everything on it, seen with the ${(wallAt(sd.lookDeg) ?? "far wall").replace(/^the\s+/i, "")} behind it`, detail: f.detail, assetId: sd.imageAssetId })));
+    const plainProps = propPics.filter((x) => !keyProps.some((k) => k.name.startsWith(`${x.name},`))).map((x) => ({ name: x.name, detail: x.detail, assetId: x.assetId }));
+    const props = [...keyProps, ...plainProps, ...staged.filter((x) => !propPics.some((y) => y.name === x.name)).map((x) => ({ name: x.name, detail: x.detail, assetId: x.imageAssetId }))];
     return seedancePack({
-      panels: ps, cast, plan: startPlan, venueName: s.venue!.name, when, positionsNote, aspect: studio.projectAspect(db, projectId),
+      panels: ps, cast, plan: startPlan, venueName: s.venue!.name, when, positionsNote: nowNote(ps[0].order, who, "start"), aspect: studio.projectAspect(db, projectId),
       views: viewPics.map((v) => ({ name: v.name, assetId: v.imageAssetId! })), people, voices,
       startFrame: frames[clipKey(c.panels)]?.start, props,
+      closeBehind: (id) => `/api/background-slice?sceneId=${sceneId}&lead=${encodeURIComponent(id)}&fov=24`,
     });
   });
   const editors: SceneClipsView["editors"] = Object.fromEntries(sorted.map((p, k) => { const d = (p.dialogue ?? [])[0] as { characterId: string; text: string; delivery?: string } | undefined; return [p.order, { first: k === 0, last: k === sorted.length - 1, delivery: d?.delivery, panel: { id: p.id, code: p.code, description: p.description, emotion: p.emotion ?? "", speakerId: d?.characterId, line: d?.text, durationSec: p.durationSec, status: p.status, version: p.version, hasImage: !!p.imageAssetId } }]; }));

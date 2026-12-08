@@ -11,7 +11,14 @@ import { requestElementsAction, setSceneLookAction, setSceneWhenAction } from "@
 import { elementKey, outerOf, withoutOuter } from "@/lib/domain/clips";
 import type { SceneClipsView } from "@/lib/sceneClips";
 
-export function lookPrompt(which: "front" | "back" | "indoors", wardrobe: string, when?: string): string {
+export function lookPrompt(which: "front" | "back" | "indoors" | "face", wardrobe: string, when?: string): string {
+  // The scene's own face picture (D201): glasses, earrings and the collar as worn in this scene.
+  // Kept from the usual face, Grace's rimless glasses went to every clip beside her dark frames.
+  if (which === "face") return [
+    "A head-and-shoulders portrait of the same person as in the reference pictures: exactly the same face, hair, skin tone and age.",
+    `They wear exactly what the first reference picture shows them wearing in this scene: ${wardrobe.trim().replace(/\.$/, "")}. Anything worn on the head or face (glasses, earrings, a hat) is exactly as in the first reference picture.`,
+    "Facing the camera, plain light-grey studio background, soft even light. One person only. No text.",
+  ].join(" ");
   // Indoors (D179): the same clothes with the coat, jacket, hat, scarf and bag off.
   const off = which === "indoors" ? outerOf(wardrobe) : [];
   return [
@@ -63,7 +70,8 @@ function LookRow({ projectId, projectCode, sceneId, person, when }: { projectId:
       // With an outer layer, also drawn with it off (D179): two Elements, coat on and coat off.
       const outer = outerOf(wear).length > 0;
       const [front, back, indoors] = await Promise.all([draw(projectId, `${code}_FRONT`, lookPrompt("front", wear, when), base), draw(projectId, `${code}_BACK`, lookPrompt("back", wear, when), base), outer ? draw(projectId, `${code}_INDOORS`, lookPrompt("indoors", wear, when), base) : Promise.resolve(undefined)]);
-      const r = await setSceneLookAction(sceneId, person.slug, { wardrobe: wear.trim(), refs: { front, back, face: person.base.face }, ...(indoors ? { off: { front: indoors } } : {}) });
+      const face = await draw(projectId, `${code}_FACE`, lookPrompt("face", wear, when), [front, ...base]);
+      const r = await setSceneLookAction(sceneId, person.slug, { wardrobe: wear.trim(), refs: { front, back, face }, ...(indoors ? { off: { front: indoors } } : {}) });
       if (!r.ok) throw new Error(r.error);
       await requestElementsAction(sceneId, [elementKey.look(person.slug, sceneId), ...(indoors ? [elementKey.lookOff(person.slug, sceneId)] : [])]);
       setMsg("Drawn. Check the pictures; Claude makes the Kling Element when you say \"make the elements\".");
@@ -80,7 +88,7 @@ function LookRow({ projectId, projectCode, sceneId, person, when }: { projectId:
           placeholder="Leave empty for their usual clothes, or describe what they wear in this scene, e.g. casual: a fitted cream roll-neck, high-waisted wide-leg jeans, loafers" />
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <button type="button" disabled={busy || !words.trim() || base.length === 0} onClick={() => make()} className="rounded-md bg-neutral-900 px-3 py-1 text-sm text-white disabled:opacity-40">
-            {busy ? "Drawing… (up to a minute)" : `${person.look?.refs?.front ? "Draw again" : "Dress them for this scene"} · about ${outerOf(words).length ? 15 : 10}p`}
+            {busy ? "Drawing… (up to a minute)" : `${person.look?.refs?.front ? "Draw again" : "Dress them for this scene"} · about ${outerOf(words).length ? 20 : 15}p`}
           </button>
           {person.look && <button type="button" disabled={busy} onClick={clear} className="text-xs text-neutral-600 underline">Back to their usual clothes</button>}
           {/* D179: their usual clothes have a coat or bag, so draw them coat on and coat off for this scene too. */}

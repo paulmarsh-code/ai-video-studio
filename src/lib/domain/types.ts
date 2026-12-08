@@ -142,6 +142,12 @@ export interface PlanFurniture {
   detail?: string;
   /** A reference picture of the prop (D19c): sent with every panel picture it appears in. */
   imageAssetId?: string;
+  /**
+   * A key prop's approved pictures from each side (D199), dressed with everything on it: each with
+   * the direction the camera looks when it sees that side (0 = +x, 90 = +y). Every start frame and
+   * clip uses the side its camera sees, so a desk and what is on it never move between shots.
+   */
+  sides?: { lookDeg: number; imageAssetId: string; approved?: boolean }[];
   /** In a panel's plan only (D36): the character holding it. */
   heldBy?: string;
   /** In a panel's plan only (D62): the table a drink, glass or the like stands on. */

@@ -3153,3 +3153,68 @@ The user approves at every stage. Gaps found against the app on 16 Nov:
 - **How it reaches the generation.** The pack's missing list before spend; the continuity still as a reference.
 - **Not changed.** I first blamed a missing necklace on the short clothes line; Paul pointed out the necklace is there, so the clothes line stays as D196 has it.
 - **Tests.** `seedancePack.d196.test.ts` (8).
+
+## D198: The props are the only loose things in the room (7 Dec 2026)
+
+- **Visible failure (Paul, scene 10 start frames).** From frame to frame: cups appeared and moved, brochures and a desk mat moved, a handbag sat on a chair, a second chair appeared on Grace's side, a jacket hung over her chair, the phone moved, the monitor moved or faced away from her and once vanished.
+- **Cause.** Each start frame dressed the desk afresh. The prompt listed the props but never said they were the only loose things, so the picture model added its own office clutter each time.
+- **Rule.** Every start frame and Seedance prompt says the scene's props are the only loose things in the room: nothing else on any desk, table, chair or floor (no extra cups, papers, brochures, magazines, folders, bags, mats, clothes or chairs); each stays in the same place unless someone moves it; a screen keeps facing its user. Furniture and fittings come from the room pictures. A desk's fixed contents (monitor, phone) go in the desk's own description and picture.
+- **How it reaches the generation.** A prompt line (`onlyTheseProps`) in `framePrompt` and the Seedance pack.
+- **Also found.** "Fill in the setting from the story" listed the office's walls and door (glass partition, shelving wall, glass door) as props; they belong to the venue. Removed by hand for scene 10; to fix in the app.
+- **Tests.** `seedancePack.d196.test.ts`.
+
+## D199: Start frames are built on the approved 360 and the approved key props (7 Dec 2026)
+
+- **Visible failure (Paul, scene 10).** Across the eight start frames the desk was redressed every time: the monitor and phone moved, turned and once vanished; cups, brochures, a mat and a bag came and went; a second chair appeared; the glass door moved. Grace's glasses changed between scenes 7 and 9 (dark, none, rimless). Paul: the environment is supposed to come from the approved 360 with each camera cutting out the right background, and key things like the desk (as the table in scene 1) should be approved props.
+- **Cause.** Storyboard pictures already used the camera's slice of the 360 (D20), but clip start frames and Seedance packs sent whole wall pictures and let the model redraw the room. The desk had one undressed picture; its contents were words.
+- **Rule.**
+  1. **Background from the 360.** Each start frame has a camera placed from the positions plan (on the lead, past the others' shoulder; or the panel's own camera). Its exact slice of the approved 360 goes in as image 1, with "keep every wall, window, shelf and object exactly".
+  2. **Key props, approved, from each side.** A key prop (the desk) has an approved picture from each side, dressed with everything that stays on it; each start frame uses the side its camera sees, and the Seedance pack sends each side. Grace's desk: monitor at her left with its screen to her, keyboard and mouse, phone facing her, pen holder, cream mug on a wooden coaster, leather desk mat, navy diary, brochures.
+  3. **A prop someone handles is its own prop, never part of another's picture**, and exists once: the invoices are not in the desk pictures; when Grace picks them up their place is empty, never a second pile.
+  4. **What a character wears is in the words as well as the pictures.** Grace's glasses were in her board but not her description, so Seedance drew whatever it liked. Scene 10 has her look with dark rectangular frames, written and drawn.
+- **How it reaches the generation.** Image 1 and the props' pictures in every start frame; the Seedance pack's pictures and lines; the props line (D198) now says each prop exists once.
+- **Office 360.** The shelving wall picture is now Grace's dressed desk (no invoices), since the desk and its contents stay in her office.
+- **Tests.** `startFrame360.d199.test.ts`.
+- **Still to build.** Uploading and approving a key prop's sides in the setting (done by data for scene 10).
+
+## D200: A start frame with the same camera as an earlier one starts from that frame (7 Dec 2026)
+
+- **Visible failure (Paul, scene 10 clip 8).** Chase walking out: the glass door moved and the room looked far deeper than in clip 7, though he was meant to be a couple of steps from the door, from the same camera.
+- **Rule.** When a clip's start-frame camera (D199) is the same as an earlier clip's, its start frame is made from that earlier frame as picture 1: "keep everything exactly; change only the people, to this moment". The room, door, desk and distances are the same pixels.
+- **How it reaches the generation.** Picture 1 and its line in the start-frame request.
+
+## D201: A scene look has its own face picture (7 Dec 2026)
+
+- **Visible failure (found checking scene 10's Seedance packs).** Grace's scene look (dark-framed glasses) went with her usual face picture (thin rimless glasses), so every pack and start frame carried both, and Seedance could pick either. The same mix gave her dark frames in scene 7 and rimless or none in scene 9.
+- **Rule.** Dressing someone for a scene also draws their face for that scene, from the new front picture, wearing exactly what it shows on the head and face. The look's face replaces the usual one in that scene's frames, clips and packs.
+- **How it reaches the generation.** The face reference in every start frame and Seedance pack.
+
+## D202: Heights, shot sizes and feelings are in the Seedance prompt (7 Dec 2026)
+
+- **Visible failure (Paul, scene 10 clip 1).** Grace looked small in her seat (she is tall); the close-up was so close her face filled the frame; she delivered "Sick… how could you betray my trust" tearful, where she should be cross and hurt.
+- **Rule.** (1) Each person's height comes from their appearance words and goes in the prompt, "the same height in every shot, sitting or standing". (2) Each moment carries its panel's shot words, and no shot is closer than a medium close-up: head and shoulders with the room behind. (3) Feelings show in voice, face and body; nobody cries or has tears unless a moment says so.
+- **How it reaches the generation.** Lines in every Seedance prompt.
+- **Tests.** `seedancePack.d196.test.ts`.
+
+## D203: A closer shot gets its own slice of the 360 (7 Dec 2026)
+
+- **Visible failure (Paul, scene 10 clip 2).** In the medium shot of Grace the shelves behind her were different from the wide shot and from clip 1 (no bottles, different panels), though the start frame was right.
+- **Cause.** The only wall picture in the pack was the whole wall. When Seedance cut closer, it redrew the small part of the shelves behind her at the new size.
+- **Rule.** The Seedance pack adds, for each person, what is behind them in a medium shot: the over-the-shoulder camera on them from the positions plan, narrowed to about 24°, cut from the approved 360 (`/api/background-slice`). The prompt says closer shots use exactly that background, "the same shelves, objects and their sizes, not redrawn".
+- **How it reaches the generation.** Two more pictures and a line in every Seedance prompt.
+- **Paul:** clip 2 kept; its shelves will be dealt with in the edit.
+
+## D204: Someone who has stood up stays standing in later clips (7 Dec 2026)
+
+- **Visible failure (Paul, scene 10 clip 6).** Grace stands up in clip 5, but clip 6 opened with her seated and she gave "Now get out… GO!" sitting down. Clips 7 and 8's approved start frames had her seated too.
+- **Cause.** Three gaps. (1) The positions words ("Grace sits behind the desk") went into every clip's start frame and Seedance prompt unchanged, whatever had happened since. (2) Postures started from the setting's one pose for everyone ("standing and sitting around the desk" made Chase seated too), and once someone was back to standing nothing was recorded, so the seated start was used again. (3) "As her voice rises" was read as Grace getting up.
+- **Rule.** Each person's starting posture comes from the positions words, sentence by sentence. A person who started seated and has got up is recorded as still standing in every later panel. Each clip's start frame (and end frame) and Seedance prompt add a "By now: Grace is standing, still on her feet from earlier: she has not sat back down. This comes after the positions above and overrides them." line when their posture differs from the positions words. A start frame uses the posture before its first panel's change, so the clip where she stands still opens with her seated. "Rises" after "her voice" (or any "the/his/her + noun") is not getting up. The height words say "when seated".
+- **How it reaches the generation.** A line in the start-frame request and in the Seedance prompt; the posture line in panel pictures.
+- **Test.** `tests/postureCarried.d204.test.ts`.
+
+## D205: A silent reaction after a line stays on the speaker (8 Dec 2026)
+
+- **Visible failure (Paul, scene 10).** Each time a clip cut away from Grace's line to Chase reacting in silence, Seedance acted it big: a palm held up (clip 3), a falter and shrug (clip 2), a forced smirk (clip 4). Paul cut all three: "the shots with Chase shrugging and smirking don't work at all".
+- **Rule.** In the Seedance prompt, a moment with no words that follows someone else's line, and that isn't someone moving (walking in or out, sitting down, standing up, picking something up), is shot on the speaker: "(on Grace): … The camera stays on Grace; Chase's reaction is seen only past Grace's shoulder, small and still, just in the face: no shrug, smirk, hand gesture, nod or head shake."
+- **How it reaches the generation.** The moment's camera and a line in the Seedance prompt.
+- **Test.** `tests/seedanceReaction.d205.test.ts`.
