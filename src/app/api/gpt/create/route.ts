@@ -8,7 +8,7 @@ import fs from "node:fs";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import { cleanBaseCode, storeAsset } from "@/lib/assetStore";
-import { characterBoardPrompt, cleanReply, descriptionOnly, venueBoardPrompt, venueFillFromReply } from "@/lib/domain/describe";
+import { characterBoardPrompt, cleanReply, descriptionOnly, venueBoardPrompt, venueFillFromReply, changeOnBoard } from "@/lib/domain/describe";
 import { getImageProvider, getTextProvider } from "@/lib/providers/images";
 import * as repo from "@/lib/repo";
 
@@ -25,6 +25,8 @@ interface Body {
   boardRefIds?: string[];
   /** Pictures the user added to illustrate a change ("clothes like this"); sent to both models, last. */
   references?: { for: string; assetId: string }[];
+  /** The change asked for, when redrawing from the current pictures (D206). */
+  change?: string;
 }
 
 export async function POST(req: Request) {
@@ -49,7 +51,8 @@ export async function POST(req: Request) {
     const views = b.what === "place" ? venueFillFromReply(reply).views.map((v) => v.name) : undefined;
     const refs = b.references ?? [];
     const boardPrompt = b.what === "character" ? characterBoardPrompt(reply, undefined, refs) : venueBoardPrompt(reply, views?.length === 4 ? views : undefined, undefined, refs);
-    const img = await image.generate(boardPrompt, [...read(b.boardRefIds), ...read(refs.map((r) => r.assetId))], "landscape");
+    const current = read(b.boardRefIds).length;
+    const img = await image.generate([...changeOnBoard(b.change, current, b.what), boardPrompt].join("\n"), [...read(b.boardRefIds), ...read(refs.map((r) => r.assetId))], "landscape");
     const saved = storeAsset(db, {
       projectId: b.projectId, baseCode: `${cleanBaseCode(b.baseCode)}_GPTBOARD`, kind: "reference-sheet", ext: "png", mime: img.mime, data: img.data, note: img.providerNote,
     });

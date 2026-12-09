@@ -85,6 +85,9 @@ export function venueSheetRequest(viewNames?: string[], style = "photorealistic"
     // room pictures was copied into shots in place of the plan's (D55, D56).
     "Eye-level wide shots of the room with its floor empty: no people and no free-standing furniture (no loose tables, chairs, stools, sofas or pot plants on the floor), because each scene places its own. Everything built in stays as described: walls, bar, counters, shelving, screens, signs, lights, windows, stairs, balcony. Free-standing furniture is left out even if the description mentions it.",
     "The same layout, materials and light in every panel.",
+    // The panels agree (D207): Chase's sofa faced the TV in one panel, but the TV panel showed an
+    // empty floor in front of it.
+    "The panels agree with each other: anything that stands in the room in one panel (a sofa, a table, a rug) is also in every other panel that looks towards where it stands, in the same place, seen from that side; something that faces a wall in one panel is seen from behind in the panel looking at that wall.",
     SHEET_COMMON,
   ].join("\n");
 }
@@ -360,6 +363,21 @@ export function descriptionOnly(prompt: string): string {
 }
 
 /** The image part: the board request, written against the description the text model returned. */
+/**
+ * A change drawn on top of the current pictures (D206): the board prompt says what to change, not
+ * only the new description. With the old views attached and only the rewritten description, GPT
+ * redrew Chase's flat almost unchanged: no sofas, no brick, no dining table.
+ */
+export function changeOnBoard(change: string | undefined, current: number, what: "character" | "place"): string[] {
+  const c = stripQuotes(change ?? "").trim();
+  if (!c || !current) return [];
+  return [
+    `The first ${current === 1 ? "input image is" : `${current} input images are`} how ${what === "place" ? "this place" : "this character"} looks now. Redraw ${what === "place" ? "it" : "them"} with this change made, clearly visible in every view where it applies: ${c}`,
+    what === "place" ? "Add, remove or move whatever the change names, even if the current pictures don't have it; keep the rest of the room, its walls, windows and light, as it is." : "Keep the same person and face; change only what the change names.",
+    "",
+  ];
+}
+
 export function characterBoardPrompt(description: string, style = "photorealistic", refs?: ChangeReference[]): string {
   return ["Draw this character exactly as described:", stripQuotes(description).trim(), "",
     ...(refs?.length ? [`The last ${refs.length === 1 ? "input image is a reference" : `${refs.length} input images are references`} for: ${refs.map((r) => stripQuotes(r.for).toLowerCase()).join("; ")}. Use them only for that, never for the face or identity; the face and features come from the earlier images.`, ""] : []),

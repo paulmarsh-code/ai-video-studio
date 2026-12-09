@@ -42,3 +42,11 @@ describe("Placing from words (D166)", () => {
     expect(parsePlacement("sorry", input).people).toEqual({});
   });
 });
+
+import { placePrompt as placePrompt208 } from "../src/lib/domain/placeFromWords";
+describe("D208 a prop goes where the words put it", () => {
+  it("tells the placer to move a prop the words place", () => {
+    const t = placePrompt208({ plan: { aspect: "9:16", bounds: { minX: -4, maxX: 4, minY: 0, maxY: 10 }, views: [], actors: [], furniture: [], cameras: [] } as never, people: [], words: "The desk stands against the bookcase wall." });
+    expect(t).toMatch(/When the words say where a prop stands .* move it there/);
+  });
+});

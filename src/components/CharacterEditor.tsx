@@ -148,7 +148,7 @@ export function CharacterEditor({ c, projectId, baseCode, images, canAuto }: { c
           auto={canAuto ? () => gptCreate({
             projectId, what: "character", baseCode,
             prompt: characterChangePrompt({ appearance: f.appearance, wardrobe: f.wardrobe, mannerisms: f.mannerisms, anchors: anchorsList }, changing.text, changing.refs),
-            describeImageIds: board[0] ? [board[0]] : [], boardRefIds: board.filter((x): x is string => !!x), references: changing.refs,
+            describeImageIds: board[0] ? [board[0]] : [], boardRefIds: board.filter((x): x is string => !!x), references: changing.refs, change: changing.text,
           }) : undefined}
           footer={<button type="button" onClick={() => setChanging(null)} className="text-sm text-neutral-600 underline" data-testid="change-cancel">Cancel changes</button>}
         />

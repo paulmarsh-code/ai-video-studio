@@ -3218,3 +3218,26 @@ The user approves at every stage. Gaps found against the app on 16 Nov:
 - **Rule.** In the Seedance prompt, a moment with no words that follows someone else's line, and that isn't someone moving (walking in or out, sitting down, standing up, picking something up), is shot on the speaker: "(on Grace): … The camera stays on Grace; Chase's reaction is seen only past Grace's shoulder, small and still, just in the face: no shrug, smirk, hand gesture, nod or head shake."
 - **How it reaches the generation.** The moment's camera and a line in the Seedance prompt.
 - **Test.** `tests/seedanceReaction.d205.test.ts`.
+
+## D206: A change to a venue or character in words reaches the redrawn pictures (8 Dec 2026)
+
+- **Visible failure (Paul, Chase's flat).** Asked to add sofas, a coffee table, a brick wall and a dining table, "Recreate with GPT" rewrote the description but redrew the four views almost unchanged: still an empty room.
+- **Cause.** The picture step got the old views plus the rewritten description only. GPT's rewrite kept the old materials alongside the new ones, and the image model followed the attached pictures.
+- **Rule.** When redrawing from the current pictures, the picture request starts with the change itself: "The first 4 input images are how this place looks now. Redraw it with this change made, clearly visible in every view where it applies: …; add, remove or move whatever the change names, even if the current pictures don't have it." For a character: keep the same person and face, change only what was named.
+- **How it reaches the generation.** A line at the top of the venue or character board request.
+- **Test.** `tests/changeOnBoard.d206.test.ts`.
+
+## D207: A venue's four views agree on where things stand (8 Dec 2026)
+
+- **Visible failure (Paul, Chase's flat).** The window view had the sofa facing the TV wall, but the TV wall view showed bare floor in front of it: "no sign of the elements".
+- **Rule.** The venue board request says the panels agree: anything standing in the room in one panel is in every other panel that looks towards it, in the same place, seen from that side; something facing a wall is seen from behind in the panel looking at that wall. This matters whenever a room keeps furniture in its views (a change that adds it, or a regular set like Chase's flat).
+- **How it reaches the generation.** A line in the venue board request, so the 360 every shot is cut from is consistent.
+- **Test.** In `tests/changeOnBoard.d206.test.ts`.
+
+## D208: A prop goes where the positions words put it (8 Dec 2026)
+
+- **Visible failure (Paul's scene 11, Chase's flat).** The words "the desk stands right against the lamp and tall bookcase wall" left the desk in the middle of the room, with Chase standing on it. Only "Move the desk to stand flat against…" moved it.
+- **Cause.** The placer's rule "move only what the words need" read as "leave the props alone".
+- **Rule.** The place-from-words request now says: when the words say where a prop stands (against a wall, by a window, in a corner), move it there, flat against that wall where they say so, with what stands on it on top.
+- **How it reaches the generation.** The floor plan every start frame and 360 slice is cut from.
+- **Test.** In `tests/placeFromWords.d166.test.ts`.

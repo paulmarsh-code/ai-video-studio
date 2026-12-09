@@ -44,6 +44,9 @@ export function placePrompt(i: PlaceInput): string {
     "- Someone leaning on, at or behind something is within about 0.6 m of its edge, not on top of it.",
     "- Someone who must hear another without being seen is 2 to 4 m away, behind them or out of their line of sight, with room for other guests between them.",
     "- People keep at least 0.6 m apart unless the words put them together. Everyone stays inside the room and off the props.",
+    // Where a prop stands is the words' to say (D208): "the desk stands right against the bookcase
+    // wall" left Chase's desk in the middle of the room, because the rule below read as "don't move".
+    "- When the words say where a prop stands (against a wall, by a window, in a corner), move it there, flat against that wall where they say so, and put what stands on it on top of it.",
     "- Move only what the words need; keep everything else where it is.",
     "- facing is the point the person looks towards (another person's position, a prop, a wall).",
     'Reply with JSON only: {"people":[{"id":"…","x":0,"y":0,"facing":{"x":0,"y":0}}],"props":[{"id":"…","x":0,"y":0}],"summary":"one short sentence of what you placed"}. Include every person; include a prop only if you moved it.',
